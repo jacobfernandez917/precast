@@ -33,11 +33,16 @@ cases). See `TEST_CASES.md` and the integration guide for the exact limits and p
 
 Readable PRDs supply the product brief and field contracts. The builder asks missing questions one at a time, preserves human overrides and pauses, and blocks unsupported scope until it is clarified. Connected previews require the existing saved owner approvals and operator gates. A saved project credential may additionally allow one exact HTTPS Raya parent; only that derived build becomes embeddable, while the default CSP and legacy frame header continue to deny every parent.
 
+The neutral web chat uses Astryx Markdown for completed and streaming agent prose. Its Tiptap
+composer serializes rich editor state to Markdown text before A2A, with no raw editor HTML at the
+boundary. The baseline browser suite covers formatting, multiline input, safe links, tables and
+inert raw HTML.
+
 Use this document for the derived project's own continuity. Maintainer session notes, operational identifiers and internal validation reports belong in the separate maintainer workspace and require explicit approval before publication.
 
 ## 2. Next task (overwrite on each handoff)
 
-Define the project's mission, users, data and acceptance criteria in its feed-forward docs. Configure the approved model and Postgres connection, then run the relevant checks described in `TEST_CASES.md` and `SCRIPTS.md`. If an embedded Raya preview is required, use the operator-issued setup credential that names its exact HTTPS origin; never add a wildcard or copy an approval between projects.
+Define the project's mission, users, data and acceptance criteria in its feed-forward docs. Configure the approved model and Postgres connection, then run the relevant checks described in `TEST_CASES.md` and `SCRIPTS.md`. Adapt the neutral chat to the product without replacing its safe Markdown boundary or sending Tiptap HTML through A2A. If an embedded Raya preview is required, use the operator-issued setup credential that names its exact HTTPS origin; never add a wildcard or copy an approval between projects.
 
 Obtain the canonical public AgentBase/Raya policy source and verify the exact preflight command;
 if disallowed, integrate only a platform-supplied fixed helper or metadata check. Keep all failed
@@ -89,7 +94,7 @@ Existing database reuse: `lib/database-setup-mode.ts` validates the operator res
 
 PRD review lifecycle: `lib/prd-drafts.ts` retains exact source and unreadable filenames; `tools/read-prd.ts` handles explicit cancellation and distinguishes excluded features; `agents/scaffold-builder.ts` requires confirmed settlement before claiming cancellation.
 
-PRD flow: `middleware/auth.ts` automatically captures the actual attachment before the model; `tools/prepare-scaffold.ts` analyses a still-unprocessed draft through `tools/read-prd.ts`; `lib/prd-drafts.ts` persists the exact source/hash and analysis under the scoped builder memory schema. `prepare-scaffold.ts` merges supplied PRD preferences with human replies and returns one next question. `scaffold-project.ts` uploads only a bounded PRD input into the fresh project; `scripts/apply-prd.mjs` validates its source/hash, refuses customized/symlinked outputs and writes the specs plus `project-brief.ts`. `packages/shared/src/prd.ts` owns the product/record contracts. `PrdWorkspace.tsx`, `api/project-records/route.ts` and `lib/prd-records.ts` implement signed-in CRUD; `e2e/prd-workspace.spec.ts` is the real public acceptance test. `middleware/auth.ts` binds builder memory to verified person/room, preserving project-mode behavior. `AgentChat.tsx` has a plain assistant presentation for PRD products; its default template demo remains available.
+PRD flow: `middleware/auth.ts` automatically captures the actual attachment before the model; `tools/prepare-scaffold.ts` analyses a still-unprocessed draft through `tools/read-prd.ts`; `lib/prd-drafts.ts` persists the exact source/hash and analysis under the scoped builder memory schema. `prepare-scaffold.ts` merges supplied PRD preferences with human replies and returns one next question. `scaffold-project.ts` uploads only a bounded PRD input into the fresh project; `scripts/apply-prd.mjs` validates its source/hash, refuses customized/symlinked outputs and writes the specs plus `project-brief.ts`. `packages/shared/src/prd.ts` owns the product/record contracts. `PrdWorkspace.tsx`, `api/project-records/route.ts` and `lib/prd-records.ts` implement signed-in CRUD; `e2e/prd-workspace.spec.ts` is the real public acceptance test. `middleware/auth.ts` binds builder memory to verified person/room, preserving project-mode behavior. `AgentChat.tsx` has an assistant presentation for PRD products and the default template demo; both use `RichTextComposer.tsx` and the same safe Markdown surface.
 
 Conversational setup: `apps/agents/src/mastra/tools/prepare-scaffold.ts` returns the next
 single question or ready execution request without side effects; its spec covers question
@@ -149,7 +154,8 @@ apps/agents/src/mastra/lib/storage.ts ← getMastraStore() — the single shared
 apps/agents/src/mastra/lib/memory.ts  ← createAgentMemory() — Memory config + why semanticRecall is off
 apps/agents/src/mastra/tools/     ← example-tool.ts (+ .spec.ts) — neutral placeholder
 apps/agents/Dockerfile            ← multi-stage build of the Mastra .mastra/output bundle
-apps/web/app/                ← layout.tsx, providers.tsx, page.tsx, AgentChat.tsx, globals.css
+apps/web/app/                ← layout.tsx, providers.tsx, page.tsx, AgentChat.tsx, RichTextComposer.tsx, globals.css
+apps/web/app/lib/composer-markdown.ts ← Tiptap JSON to Markdown-only A2A boundary
 apps/web/app/lib/a2a-client.ts ← server-only callAgent() (A2A; sends contextId + metadata.resourceId)
 apps/web/app/lib/agent-context.ts ← resolveAgentContext() — server-derived resourceId/threadId (multi-tenancy boundary)
 apps/web/app/lib/agentbase-auth.ts ← mints/caches the AgentBase Application's OAuth2 client_credentials JWT

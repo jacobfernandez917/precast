@@ -83,9 +83,11 @@ apps/web/
 │   ├── providers.tsx        # 'use client' — Astryx <Theme> provider
 │   ├── page.tsx             # route "/" (server component)
 │   ├── AgentChat.tsx        # 'use client' component
+│   ├── RichTextComposer.tsx # 'use client' Tiptap composer
 │   ├── globals.css          # Tailwind + Astryx cascade layers
 │   ├── lib/
-│   │   └── a2a-client.ts    # server-only AgentBase A2A client
+│   │   ├── a2a-client.ts    # server-only AgentBase A2A client
+│   │   └── composer-markdown.ts # Tiptap JSON to Markdown text boundary
 │   └── api/                 # route handlers
 │       ├── health/route.ts  # GET /api/health
 │       └── a2a/[agentId]/route.ts
@@ -100,6 +102,9 @@ apps/web/
 - **UI from Astryx**: import components from per-category subpaths, e.g.
   `import { Button } from '@astryxdesign/core/Button'`. Look up any component's
   props with `pnpm exec astryx component <Name>`.
+- **Agent prose through Astryx Markdown**: render untrusted agent text with
+  `@astryxdesign/core/Markdown`; do not use raw HTML. Rich editor content crosses
+  the A2A boundary as Markdown text, never Tiptap HTML.
 - **Layout with Tailwind** utility classes (`flex`, `gap-4`, `p-4`) and
   token-backed classes (`bg-surface`, `text-primary`). No hand-written CSS
   beyond `app/globals.css`.

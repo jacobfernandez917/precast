@@ -59,6 +59,58 @@
   :where(h1, h2, h3, h4, h5, h6, dt, figcaption, caption, legend, th, blockquote) {
     text-wrap: balance;
   }
+
+  /*
+   * Tiptap owns the editable DOM, while the shell stays on Astryx controls and
+   * design tokens. Keep these selectors scoped so generated product editors
+   * can choose their own ProseMirror presentation without inheriting chat UI.
+   */
+  :where(.precast-composer .ProseMirror) {
+    min-height: calc(var(--spacing-6) * 2);
+    max-height: calc(var(--spacing-6) * 8);
+    overflow-y: auto;
+    padding: var(--spacing-3);
+    color: var(--color-text-primary);
+    outline: none;
+  }
+
+  :where(.precast-composer .ProseMirror p) {
+    margin: 0;
+  }
+
+  :where(.precast-composer .ProseMirror p.is-editor-empty:first-child)::before {
+    float: left;
+    height: 0;
+    color: var(--color-text-secondary);
+    content: attr(data-placeholder);
+    pointer-events: none;
+  }
+
+  :where(.precast-composer .ProseMirror ul, .precast-composer .ProseMirror ol) {
+    padding-inline-start: var(--spacing-6);
+  }
+
+  :where(.precast-composer .ProseMirror ul) {
+    list-style: disc;
+  }
+
+  :where(.precast-composer .ProseMirror ol) {
+    list-style: decimal;
+  }
+
+  :where(.precast-composer .ProseMirror blockquote) {
+    margin-inline: 0;
+    padding-inline-start: var(--spacing-3);
+    border-inline-start: var(--spacing-0-5) solid var(--color-border-emphasized);
+    color: var(--color-text-secondary);
+  }
+
+  :where(.precast-composer .ProseMirror pre) {
+    overflow-x: auto;
+    padding: var(--spacing-3);
+    border-radius: var(--radius-element);
+    background: var(--color-background-muted);
+  }
 }
 
 @import 'tailwindcss/utilities.css' layer(utilities);

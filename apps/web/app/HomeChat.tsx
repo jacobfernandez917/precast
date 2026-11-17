@@ -1,6 +1,5 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
 import { Heading } from '@astryxdesign/core/Heading';
@@ -14,7 +13,6 @@ import { authClient } from './lib/auth-client';
  * enforces the same rule (401 without a session); this is the page's half.
  */
 export function HomeChat() {
-  const router = useRouter();
   const { data, isPending } = authClient.useSession();
 
   if (isPending) return <Text type="supporting">Checking whether you are signed in…</Text>;
@@ -29,7 +27,7 @@ export function HomeChat() {
             you sign in from.
           </Text>
           <div>
-            <Button label="Sign in" variant="primary" onClick={() => router.push('/sign-in')} />
+            <Button label="Sign in" variant="primary" href="/sign-in" />
           </div>
         </div>
       </Card>

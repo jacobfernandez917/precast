@@ -122,6 +122,48 @@ says so** — silence means the entry is incomplete, not that there's nothing to
   **Verify.** The command(s) that prove the upgrade landed.
 -->
 
+## Unreleased: rich messages in, safe Markdown out
+
+**What changed.** The baseline chat now renders agent replies with Astryx Markdown instead of
+plain text, including streaming-safe headings, lists, tables, task lists, code and sanitized
+external links. The message box is a Tiptap editor with bold, italic, bulleted-list and
+numbered-list controls. It serializes the editor document to Markdown text before posting to the
+existing A2A route; editor HTML never crosses the boundary. Enter sends, Shift+Enter adds a line
+break, and a failed turn leaves the draft in place. The signed-out call to action is now a real
+link, and its browser test stubs the signed-out session rather than depending on a database.
+
+**Handled by `pnpm precast:update`.** `precast.manifest.json` marks the web package manifest
+and lockfile as advisory upgrade surfaces.
+
+**Manual steps.**
+
+1. Add `@tiptap/react`, `@tiptap/pm`, `@tiptap/starter-kit`, and
+   `@tiptap/extension-placeholder` at `^3.34.0` to `apps/web/package.json`, then run
+   `pnpm install` so `pnpm-lock.yaml` records the graph.
+2. Copy `apps/web/app/RichTextComposer.tsx` and
+   `apps/web/app/lib/composer-markdown.ts`. Port the Markdown rendering and composer integration
+   from `apps/web/app/AgentChat.tsx`, plus the scoped `.precast-composer` rules in
+   `apps/web/app/globals.css`.
+3. In `apps/web/app/HomeChat.tsx`, make the signed-out action an Astryx `Button` with
+   `href="/sign-in"`. Copy the deterministic signed-out session helper and assertion changes from
+   `apps/web/e2e/{session,home}.ts`.
+4. Copy `apps/web/test/composer-markdown.spec.ts` and
+   `apps/web/e2e/rich-chat.spec.ts`, adapting the route stub or chat placeholder only if the
+   derived product renamed them.
+
+**Advisory files touched.** `apps/web/package.json` and `pnpm-lock.yaml`. Copy the four matching
+Tiptap dependency entries and regenerate the lockfile; do not transplant unrelated dependency
+updates from a newer lockfile.
+
+**Verify.**
+
+```bash
+pnpm --filter @precast/web lint
+pnpm --filter @precast/web typecheck
+pnpm --filter @precast/web test -- composer-markdown.spec.ts
+pnpm --filter @precast/web test:e2e
+```
+
 ## Unreleased: no automatic Dependabot pull requests
 
 **What changed.** `.github/dependabot.yml` is gone, so Dependabot no longer opens weekly
@@ -208,7 +250,7 @@ existing project; they are inert there.
 
 **Manual steps.**
 
-*Part A — give one of your agents the Computer (optional).* Do these together; the browser tool
+_Part A — give one of your agents the Computer (optional)._ Do these together; the browser tool
 works only on a turn that comes from Raya through AgentBase (it needs Raya's signed delegation),
 never from the project's own web chat.
 
@@ -244,6 +286,7 @@ never from the project's own web chat.
    It appears as `productComputer`. Tell the agent in its instructions when to use it, that it
    inspects before a click, hands sign-in to the member and finishes the task before answering.
    If your project pins the agent's tool list in a spec, add `productComputer` there.
+
 6. `agentbase.import.json` (advisory): add a `computer` block for that agent with the same sites
    and purpose, then run `pnpm emit:import-manifest` (it switches `defaultImport` to `full-crew`
    so the agent is reachable from Raya):
@@ -263,13 +306,14 @@ never from the project's own web chat.
 
    Use `{ "reason": "…" }` for `authenticatedSites` when step 5 sets it to `true`. Do **not** copy
    upstream's own `computer` block: it belongs to `scaffold-builder`.
+
 7. The agents' database role needs `CREATE TABLE` in `MASTRA_DB_SCHEMA`: the tool keeps one
    `product_computer_sessions` row per conversation there.
 8. Deploy and approve: in AgentBase Studio, **Pull latest & redeploy** the import; if Raya then
    says a tool changed since an admin reviewed it, an admin republishes the agent; then the member
    approves the agent's Computer access in Raya (Computer → Access, or the card in the chat).
 
-*Part B — streamed chat replies (optional).* Copy `apps/web/app/lib/a2a-stream.ts` and
+_Part B — streamed chat replies (optional)._ Copy `apps/web/app/lib/a2a-stream.ts` and
 `apps/web/app/lib/chat-stream.ts`; take upstream's `apps/web/app/lib/a2a-client.ts` (`onText`
 selects `message/stream`; a broken stream is never retried with `message/send`),
 `apps/web/app/api/a2a/[agentId]/route.ts` (SSE when the request accepts `text/event-stream`) and
@@ -278,15 +322,15 @@ agents send cards (A2UI), also take `apps/agents/src/mastra/middleware/a2ui.ts` 
 `pendingCardReader()` in `request-context.ts`, or cards on streamed replies are dropped. Specs:
 `a2a-stream`, `chat-stream`, `a2a-route`, `e2e/chat-reset`, `a2ui`.
 
-*Part C — prepared schemas and a private CA (optional; needed only when the database role cannot
-`CREATE SCHEMA`, or uses `verify-full` with a private CA).* `packages/shared/src/database.ts`
+_Part C — prepared schemas and a private CA (optional; needed only when the database role cannot
+`CREATE SCHEMA`, or uses `verify-full` with a private CA)._ `packages/shared/src/database.ts`
 (advisory): `projectSchema()` reads `PRECAST_DB_NAMESPACE`, the new `'app'` purpose,
 `ensureProjectSchema()` and `resolvePostgresSsl(url, DATABASE_CA_PEM)`;
 `apps/web/app/lib/auth.ts` (pool `search_path`, migrate with `ensureProjectSchema`);
 `apps/agents/src/mastra/lib/storage.ts` (drop `sslmode` when explicit SSL options are set).
 Specs: `database`, `auth-prepared-schema`, `storage`.
 
-*Part D — PRD record workspace (optional).* Only for a product defined by a PRD blueprint in
+_Part D — PRD record workspace (optional)._ Only for a product defined by a PRD blueprint in
 `packages/shared/src/project-brief.ts` (`null` keeps it off). Take, together: `prd.ts`,
 `project-brief.ts` and their exports; `apps/web/app/{page,layout}.tsx`, `PrdWorkspace.tsx`,
 `PrdCapabilitiesPanel.tsx`; `apps/web/app/api/{project-records,project-workspaces,project-workflows}`;
@@ -296,7 +340,7 @@ with upstream's `crew.ts` factories (`createExampleAgent()`, `createSummaryAgent
 sets a 3-minute server timeout). A PRD product's `example-agent` gets Part A's tool from
 `capabilities.computer` in the brief through `createProductComputerTools`.
 
-*Part E — the scaffold builder.* Skip: `agents/scaffold-builder.ts`, the
+_Part E — the scaffold builder._ Skip: `agents/scaffold-builder.ts`, the
 `prepare-scaffold`/`read-prd`/`scaffold-project` tools, `lib/{prd-drafts,scaffold-reply,
 scaffold-recovery,service-verification,project-setup-preflight,database-setup-mode}.ts`, the `pg`
 dependency in `apps/agents`, the RDS certificate copy in `apps/agents/Dockerfile`, and the package

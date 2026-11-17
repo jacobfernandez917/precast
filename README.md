@@ -26,7 +26,7 @@ The plugin lives at [precast-plugin](https://github.com/jacobfernandez917/precas
 - **Documentation contract** — a `CLAUDE.md → HANDOFF.md → PROGRESS.md → authoritative docs` chain that keeps context flowing between sessions and agents.
 - **Guardrails** — pre-commit doc-contract enforcement, lint-staged, EditorConfig, zod-based env validation, and fitness tests (A2A-only web→agents, rename-proof Docker builds). Both apps' `dev` scripts build `@precast/shared` and `@precast/a2ui` first, so a fresh scaffold's first `pnpm dev` never trips a missing-`dist` error.
 - **Progress automation** — Claude Code hooks auto-journal every edit into `PROGRESS.md`.
-- **Neutral runnable starters** — a **Mastra** agent API (a placeholder example agent + tool + durable memory, served with a Studio playground) and a **Next.js** web app (App Router, **Astryx** components coloured by the **APC Design System**) on a shared TypeScript package, plus sign-in inside the web app and `pnpm poc` to run both on your computer with Node alone, while **Postgres and Redis** are used as **remote/managed** services via `.env`. They carry no domain — just enough to prove the wiring, build, type-check, lint, and test green out of the box. You build the real structure from the feed-forward docs + tech stack.
+- **Neutral runnable starters** — a **Mastra** agent API (a placeholder example agent + tool + durable memory, served with a Studio playground) and a **Next.js** web app (App Router, **Astryx** components coloured by the **APC Design System**, safe Markdown replies, and a **Tiptap** rich-message composer) on a shared TypeScript package, plus sign-in inside the web app and `pnpm poc` to run both on your computer with Node alone, while **Postgres and Redis** are used as **remote/managed** services via `.env`. They carry no domain — just enough to prove the wiring, build, type-check, lint, and test green out of the box. You build the real structure from the feed-forward docs + tech stack.
 - **Feed-forward planning templates** — PRD, data model, agent spec, and a design system guide in `templates/`, each a worked example you copy into `docs/` and fill in before building.
 - **PRD-driven scaffolding** — already have a PRD? Hand it to your coding agent ("scaffold from this PRD") and it expands the PRD into the feed-forward docs and stubs the agents/UI, asking about anything vague. Drop the PRD at `docs/PRD.md`. (Delivered via the Precast scaffold skill; see `templates/PRD.md` for the shape — a loose PRD works too.)
 - **Mocks for missing dependencies** — when an external REST API, MCP server, or A2A agent is referenced but you haven't supplied the real one, the scaffold generates a **standards-conforming mock** (real service interface, realistic payloads, swappable by config) so the MVP runs end-to-end. Real config in `.env` → the real dependency is used instead. Never mocks over something you provided.
@@ -61,10 +61,14 @@ Excluded or deferred features do not become build requirements. Cancelling a PRD
 
 The current PRD app supports private per-account collections, typed fields and allowed values, searchable create/edit/delete flows, durable Postgres and a product-specific Gemini assistant. The product assistant uses a simple conversation screen and works with details supplied in chat. Shared team permissions, relationships, automation, payments and additional external integrations require a scope clarification; the builder never silently claims them. Missing, truncated or unsuccessfully analysed PDF text blocks the build; it never silently becomes an ordinary scaffold. Draft and memory ownership use the verified Raya sign-in identity, independently of any connected-service identity. Connected PRD builds automatically return the approved srv.us preview.
 
-The web chat streams elapsed-time updates while an A2A turn runs, then delivers its sanitized
-answer. Existing JSON clients keep their response contract; sign-in, rate limits and server-derived
-conversation ownership apply before a stream opens. The current upstream A2A call returns the
-answer at completion, so this is progress streaming rather than token-by-token output.
+The web chat renders completed and in-progress agent text as safe, streaming-aware Markdown,
+including headings, lists, tables, task lists, code and external links. Raw HTML is inert and unsafe
+link destinations never become navigation. Its Tiptap composer supports inline emphasis and lists,
+uses Enter to send and Shift+Enter for a line break, and serializes the editor document to Markdown
+text rather than sending HTML through A2A. Existing JSON clients keep their response contract;
+sign-in, rate limits and server-derived conversation ownership apply before a stream opens. The
+current upstream A2A call returns the answer at completion, so this is progress streaming rather
+than token-by-token output.
 
 The connected setup's Gemini check allows 1024 output tokens so reasoning-capable models can return a visible verification response. A failed model check stops before any database request.
 

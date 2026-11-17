@@ -10,6 +10,9 @@ The template now supports a credential-gated development preview inside Raya. On
 approved HTTPS parent origin is emitted into a connected build; the default remains unframeable.
 Connected scaffolds also preflight the approved setup descriptor before creating project files.
 
+The baseline chat renders untrusted agent Markdown through Astryx and composes rich messages with
+Tiptap. Editor documents are converted to Markdown text before A2A; no editor HTML is sent.
+
 ## 0. How to Use This File
 
 Record the project's current decisions, blockers, coverage and next work. Never store credentials or personal data here. Read `HANDOFF.md` and any local maintainer instructions before editing.
@@ -63,6 +66,9 @@ setup/hygiene web tests passed with one pre-existing skip. Typecheck and lint pa
 restrictions; separate full agent tests reported four listener-related failures, 272 passing,
 and 16 skipped. Shared/a2ui suites passed (38/34). No live credential, provider, database or
 platform acceptance test was run. Synthetic VM/program success does not prove policy acceptance.
+
+The web baseline also covers Tiptap-to-Markdown serialization, keyboard send/newline behavior,
+semantic GFM rendering, safe external links and inert raw HTML in autonomous browser tests.
 
 ## 7. Environment State
 

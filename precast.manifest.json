@@ -30,6 +30,7 @@
     ".github/workflows/package-image.yml",
     "agentbase.import.json",
     "docker/package-image.Dockerfile",
+    "apps/web/package.json",
     "apps/agents/src/mastra/lib/agentbase-mcp.spec.ts",
     "apps/agents/src/mastra/lib/request-context.spec.ts",
     "apps/agents/src/mastra/middleware/auth.spec.ts",
@@ -48,6 +49,7 @@
     "apps/web/test/repo-hygiene.spec.ts",
     "package.json",
     "packages/shared/src/database.ts",
-    "packages/shared/src/env.ts"
+    "packages/shared/src/env.ts",
+    "pnpm-lock.yaml"
   ]
 }

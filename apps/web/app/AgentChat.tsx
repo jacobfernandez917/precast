@@ -1,16 +1,18 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { Heading } from '@astryxdesign/core/Heading';
+import { Markdown } from '@astryxdesign/core/Markdown';
 import { Text } from '@astryxdesign/core/Text';
 import type { A2aTransport } from './lib/a2a-client';
 import { createConversationGate, interpretRouteReply } from './lib/chat-turns';
 import type { CardPress } from './a2ui/AgentCards';
 import { readChatResponse } from './lib/chat-stream';
+import { RichTextComposer } from './RichTextComposer';
 
 // Client-only: `@a2ui/react` extends HTMLElement at import, which has no server equivalent.
 const AgentCards = dynamic(() => import('./a2ui/AgentCards').then((m) => m.AgentCards), {
@@ -57,7 +59,6 @@ interface Turn {
 export function AgentChat({ presentation = 'demo' }: { presentation?: 'demo' | 'assistant' } = {}) {
   const isAssistant = presentation === 'assistant';
   const [agentId, setAgentId] = useState('example-agent');
-  const [message, setMessage] = useState('');
   const [turns, setTurns] = useState<Turn[]>([]);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -159,11 +160,8 @@ export function AgentChat({ presentation = 'demo' }: { presentation?: 'demo' | '
     }
   }
 
-  async function sendMessage(e: FormEvent) {
-    e.preventDefault();
-    const question = message.trim();
-    if (!question) return;
-    if (await sendTurn({ text: question }, question)) setMessage('');
+  async function sendMessage(question: string): Promise<boolean> {
+    return sendTurn({ text: question }, question);
   }
 
   async function sendPress(press: CardPress): Promise<void> {
@@ -175,7 +173,7 @@ export function AgentChat({ presentation = 'demo' }: { presentation?: 'demo' | '
 
   return (
     <Card className="flex min-h-0 flex-1 flex-col">
-      <form onSubmit={sendMessage} className="flex min-h-0 flex-1 flex-col gap-4">
+      <div className="flex min-h-0 flex-1 flex-col gap-4">
         <div className="flex items-start justify-between gap-4">
           <Heading level={2}>{isAssistant ? 'Conversation' : 'Agent chat (A2A)'}</Heading>
           {turns.length > 0 && (
@@ -207,24 +205,50 @@ export function AgentChat({ presentation = 'demo' }: { presentation?: 'demo' | '
           <div className="flex flex-col gap-3">
             {turns.map((turn, i) => (
               <div key={i} className="flex flex-col gap-2">
-                <div className="flex flex-col gap-1 rounded-lg border border-border p-3">
+                <div className="min-w-0 rounded-lg border border-border p-3">
                   <Text type="supporting">You</Text>
-                  <Text as="p">{turn.question}</Text>
+                  <Markdown
+                    density="compact"
+                    headingLevelStart={4}
+                    autolink="gfm"
+                    contentWidth="100%"
+                  >
+                    {turn.question}
+                  </Markdown>
                 </div>
-                <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-3">
+                <div className="flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-surface p-3">
                   <Text type="supporting">
                     {isAssistant
                       ? 'Assistant'
                       : `Agent · ${turn.via === 'agentbase' ? 'via AgentBase proxy' : 'direct A2A'}`}
                   </Text>
-                  <Text as="p">{turn.answer}</Text>
+                  <Markdown
+                    density="compact"
+                    headingLevelStart={3}
+                    autolink="gfm"
+                    contentWidth="100%"
+                  >
+                    {turn.answer}
+                  </Markdown>
                   {turn.a2ui.length > 0 && <AgentCards messages={turn.a2ui} onPress={sendPress} />}
                 </div>
               </div>
             ))}
             {isSending && streamingText && (
-              <div aria-label="Assistant response in progress">
-                <Text as="p">{streamingText}</Text>
+              <div
+                aria-label="Assistant response in progress"
+                className="flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-surface p-3"
+              >
+                <Text type="supporting">Assistant</Text>
+                <Markdown
+                  density="compact"
+                  headingLevelStart={3}
+                  autolink="gfm"
+                  contentWidth="100%"
+                  isStreaming
+                >
+                  {streamingText}
+                </Markdown>
               </div>
             )}
             {turns.length > 0 && (
@@ -237,31 +261,19 @@ export function AgentChat({ presentation = 'demo' }: { presentation?: 'demo' | '
           </div>
         </div>
 
-        <div className="flex items-end gap-2">
-          <div className="flex-1">
-            <TextInput
-              label="Message"
-              isLabelHidden
-              value={message}
-              onChange={setMessage}
-              placeholder={isAssistant ? 'Ask your assistant…' : 'Type a message for the agent...'}
-            />
-          </div>
-          <Button
-            label={isSending ? `Working…${elapsedSeconds ? ` ${elapsedSeconds}s` : ''}` : 'Send'}
-            type="submit"
-            variant="primary"
-            isLoading={isSending}
-            isDisabled={!message.trim()}
-          />
-        </div>
+        <RichTextComposer
+          placeholder={isAssistant ? 'Ask your assistant…' : 'Type a message for the agent...'}
+          isSending={isSending}
+          elapsedSeconds={elapsedSeconds}
+          onSend={sendMessage}
+        />
 
         {error && (
           <div className="rounded-lg border border-border bg-surface p-3">
             <Text color="accent">{error}</Text>
           </div>
         )}
-      </form>
+      </div>
     </Card>
   );
 }

@@ -1,5 +1,12 @@
 import type { Page } from '@playwright/test';
 
+/** Keep signed-out browser tests independent from a local auth database. */
+export async function signedOut(page: Page): Promise<void> {
+  await page.route('**/api/auth/get-session*', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: 'null' }),
+  );
+}
+
 /**
  * Sign the page in for a browser test. Chat is shown only to a signed-in
  * person, and these tests stub the agent route, so they stub the session the

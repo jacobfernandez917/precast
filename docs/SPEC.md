@@ -72,8 +72,9 @@ It provides:
 │       │   ├── providers.tsx  ← 'use client' Astryx <Theme>
 │       │   ├── page.tsx       ← landing page (server component)
 │       │   ├── AgentChat.tsx  ← 'use client' agent-chat demo
+│       │   ├── RichTextComposer.tsx ← Tiptap composer; emits Markdown text
 │       │   ├── globals.css    ← Tailwind v4 + Astryx cascade layers
-│       │   ├── lib/           ← a2a-client.ts (server-only)
+│       │   ├── lib/           ← A2A client + rich-text-to-Markdown serializer
 │       │   └── api/           ← health/route.ts, a2a/[agentId]/route.ts
 │       ├── public/            ← static assets
 │       ├── test/              ← Vitest specs

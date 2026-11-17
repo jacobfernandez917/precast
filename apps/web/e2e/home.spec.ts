@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { signedIn } from './session';
+import { signedIn, signedOut } from './session';
 
 test.describe('home page', () => {
   test('renders the app heading', async ({ page }) => {
@@ -10,12 +10,13 @@ test.describe('home page', () => {
   // E2E-009: chat is for signed-in people only. Signed out, the page offers
   // sign-in and no message box; the route refuses anonymous turns as well.
   test('signed out, it asks you to sign in and shows no chat', async ({ page }) => {
+    await signedOut(page);
     await page.goto('/');
     await expect(
       page.getByRole('heading', { name: 'Sign in to chat with your agent' }),
     ).toBeVisible();
     await expect(page.getByPlaceholder('Type a message for the agent...')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('link', { name: 'Sign in' }).click();
     await expect(page).toHaveURL(/\/sign-in$/);
   });
 
