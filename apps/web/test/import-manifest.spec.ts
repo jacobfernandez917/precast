@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { EnvSchema } from '@precast/shared';
+import { defaultImportFor } from '../../../scripts/emit-import-manifest.mjs';
 
 /**
  * WEB-005 — guard the AgentBase import gate contract.
@@ -46,5 +47,26 @@ describe('agentbase.import.json requiredEnv', () => {
 
   it('never gates on AgentBase-reserved names', () => {
     for (const name of manifest.requiredEnv ?? []) expect(RESERVED.has(name)).toBe(false);
+  });
+});
+
+// TOOL-COMPUTER-ANY-AGENT (v0.13.0): an agent that asks for the member's Computer must stay
+// addressable from Raya, whatever its id.
+describe('emit-import-manifest defaultImport', () => {
+  const computer = (agents: string[]) => ({ computer: { agents } });
+  it('stays orchestrator-only without a Computer request', () => {
+    expect(defaultImportFor({}, 'crew-orchestrator')).toBe('orchestrator-only');
+  });
+  it('registers the full crew for example-agent and for a project’s own agent', () => {
+    expect(defaultImportFor(computer(['example-agent']), 'crew-orchestrator')).toBe('full-crew');
+    expect(defaultImportFor(computer(['chiron']), 'crew-orchestrator')).toBe('full-crew');
+  });
+  it('keeps the template builder and the orchestrator itself flat', () => {
+    expect(defaultImportFor(computer(['scaffold-builder']), 'crew-orchestrator')).toBe(
+      'orchestrator-only',
+    );
+    expect(defaultImportFor(computer(['crew-orchestrator']), 'crew-orchestrator')).toBe(
+      'orchestrator-only',
+    );
   });
 });

@@ -122,6 +122,169 @@ says so** — silence means the entry is incomplete, not that there's nothing to
   **Verify.** The command(s) that prove the upgrade landed.
 -->
 
+## v0.13.0: your own agent can use the member's Computer, and Precast builds projects from Raya (2026-12-01)
+
+Minor release: new capabilities, nothing an existing project must adopt. Every part below is
+optional except where it says otherwise, and the scaffold-builder parts never apply to a
+derived project.
+
+**What changed.** Between v0.12.4 and this release Precast learned to build projects from a Raya
+conversation (the hosted Precast Scaffold Builder: a gated `scaffold-builder` agent mode, PRD
+attachments, approved service setup, a warm dependency image, per-project setup access). Most of
+that runs only in the builder. Four things carry over to projects:
+
+- **Computer access for an agent** (new). An agent can get a browser on the Raya member's own
+  Computer, limited to exact declared HTTPS sites: open, inspect, scroll, tabs, wait, hand
+  sign-in/MFA/CAPTCHA to the member, finish. Clicks need the member's approval of the observed
+  page; there is no shell, typing, mail sending, deleting or payment. Until now only
+  `example-agent` in a PRD-built product could have it; `createComputerTools(agentId, capability)`
+  now gives the same tool to any agent, and `pnpm emit:import-manifest` keeps any such agent
+  addressable (`full-crew`) instead of only `example-agent`.
+- **Streamed chat replies.** The web chat shows progress and text as the agent writes it (A2A
+  `message/stream` with a text listener); JSON callers are unchanged.
+- **Prepared database schemas and a private Postgres CA**, for a database role that cannot
+  `CREATE SCHEMA`.
+- **The PRD record workspace** (records, team workspaces, reminders and test payments) for a
+  product built from a PRD.
+
+**Handled by `pnpm precast:update`.** `scripts/emit-import-manifest.mjs` (the `full-crew` rule
+above), `scripts/update-deps.mjs` (works under `CI=1`), `scripts/bootstrap.mjs` and its new helpers
+(`bootstrap-command.mjs`, `bootstrap-space.mjs`, `initial-commit-env.mjs`,
+`verify-template-revision.mjs`, `package-image.mjs`), `.gitignore` (`docs/validation/`),
+`AGENTS.md`, `CLAUDE.md`, and this manifest's version. The sync also brings
+`scripts/apply-prd.mjs`, `setup-services.mjs`, `start-project-preview.mjs` and `preview-tunnel.mjs`:
+they are run only by the hosted builder (apply-prd needs `.precast/prd-build.json` and an
+uncustomized `packages/shared/src/project-brief.ts`, and refuses otherwise). Don't run them in an
+existing project; they are inert there.
+
+**Manual steps.**
+
+*Part A — give one of your agents the Computer (optional).* Do these together; the browser tool
+works only on a turn that comes from Raya through AgentBase (it needs Raya's signed delegation),
+never from the project's own web chat.
+
+1. Copy from upstream, with their specs: `apps/agents/src/mastra/lib/agentbase-computer.ts`,
+   `apps/agents/src/mastra/lib/product-computer.ts`, and `packages/shared/src/prd.ts` (only `zod`)
+   with `export * from './prd.js';` in `packages/shared/src/index.ts`. `agentbase-computer.ts`
+   also contains the builder's command helpers; they are unused by your agent and harmless.
+2. `apps/agents/src/mastra/lib/request-context.ts`: add `RAYA_USER_DELEGATION_HEADER`,
+   `AGENTBASE_CHAIN_HEADER`, the `rayaUserDelegation` and `agentbaseChain` fields on
+   `RequestContext`, and `currentAgentBaseProof()`, `currentRayaScopeKey()` and
+   `attachAgentBaseProof()` from upstream. Keep your own additions.
+3. `apps/agents/src/mastra/middleware/auth.ts`: read the two headers next to `onBehalfOf`
+   (`c.req.header(RAYA_USER_DELEGATION_HEADER)`, `c.req.header(AGENTBASE_CHAIN_HEADER)`) and pass
+   `rayaUserDelegation` and `agentbaseChain` into `runWithRequestContext`. Leave out upstream's
+   scaffold-builder branches (the PRD capture and `raya-scaffold:` context id).
+4. `apps/agents/src/mastra/lib/agentbase-model.ts`: add `agentBaseIdentityKey()` from upstream.
+5. Wire the tool into your agent, with the sites and purpose the member will approve:
+
+   ```ts
+   import { createComputerTools } from '../lib/product-computer';
+
+   tools: {
+     ...yourTools,
+     ...createComputerTools('<your-agent-id>', {
+       domains: ['portal.example.com'],          // exact hostnames, HTTPS only, 1–10
+       purpose: 'Check a new hire’s status in the HR portal.',
+       interactionMode: 'reviewed',              // or 'observe': read only, no clicks
+       authenticatedSites: false,                // true only if it needs the member's sign-ins
+     }),
+   },
+   ```
+
+   It appears as `productComputer`. Tell the agent in its instructions when to use it, that it
+   inspects before a click, hands sign-in to the member and finishes the task before answering.
+   If your project pins the agent's tool list in a spec, add `productComputer` there.
+6. `agentbase.import.json` (advisory): add a `computer` block for that agent with the same sites
+   and purpose, then run `pnpm emit:import-manifest` (it switches `defaultImport` to `full-crew`
+   so the agent is reachable from Raya):
+
+   ```json
+   "computer": {
+     "agents": ["<your-agent-id>"],
+     "needs": {
+       "profile": "general", "paths": [], "commandProfiles": [], "secretAliases": [],
+       "domains": [{ "domain": "portal.example.com", "reason": "Check a new hire’s status in the HR portal." }],
+       "authenticatedSites": null,
+       "externalWrite": { "policy": "approval", "reason": "Ask the owner before browser navigation or any external action." },
+       "rationale": "Check a new hire’s status in the HR portal."
+     }
+   }
+   ```
+
+   Use `{ "reason": "…" }` for `authenticatedSites` when step 5 sets it to `true`. Do **not** copy
+   upstream's own `computer` block: it belongs to `scaffold-builder`.
+7. The agents' database role needs `CREATE TABLE` in `MASTRA_DB_SCHEMA`: the tool keeps one
+   `product_computer_sessions` row per conversation there.
+8. Deploy and approve: in AgentBase Studio, **Pull latest & redeploy** the import; if Raya then
+   says a tool changed since an admin reviewed it, an admin republishes the agent; then the member
+   approves the agent's Computer access in Raya (Computer → Access, or the card in the chat).
+
+*Part B — streamed chat replies (optional).* Copy `apps/web/app/lib/a2a-stream.ts` and
+`apps/web/app/lib/chat-stream.ts`; take upstream's `apps/web/app/lib/a2a-client.ts` (`onText`
+selects `message/stream`; a broken stream is never retried with `message/send`),
+`apps/web/app/api/a2a/[agentId]/route.ts` (SSE when the request accepts `text/event-stream`) and
+the streaming, elapsed-time and Start-over abort parts of `apps/web/app/AgentChat.tsx`. If your
+agents send cards (A2UI), also take `apps/agents/src/mastra/middleware/a2ui.ts` and
+`pendingCardReader()` in `request-context.ts`, or cards on streamed replies are dropped. Specs:
+`a2a-stream`, `chat-stream`, `a2a-route`, `e2e/chat-reset`, `a2ui`.
+
+*Part C — prepared schemas and a private CA (optional; needed only when the database role cannot
+`CREATE SCHEMA`, or uses `verify-full` with a private CA).* `packages/shared/src/database.ts`
+(advisory): `projectSchema()` reads `PRECAST_DB_NAMESPACE`, the new `'app'` purpose,
+`ensureProjectSchema()` and `resolvePostgresSsl(url, DATABASE_CA_PEM)`;
+`apps/web/app/lib/auth.ts` (pool `search_path`, migrate with `ensureProjectSchema`);
+`apps/agents/src/mastra/lib/storage.ts` (drop `sslmode` when explicit SSL options are set).
+Specs: `database`, `auth-prepared-schema`, `storage`.
+
+*Part D — PRD record workspace (optional).* Only for a product defined by a PRD blueprint in
+`packages/shared/src/project-brief.ts` (`null` keeps it off). Take, together: `prd.ts`,
+`project-brief.ts` and their exports; `apps/web/app/{page,layout}.tsx`, `PrdWorkspace.tsx`,
+`PrdCapabilitiesPanel.tsx`; `apps/web/app/api/{project-records,project-workspaces,project-workflows}`;
+`apps/web/app/lib/{prd-records,prd-teams,prd-workflows}.ts`; Part C; and, for the assistant's
+name and instructions from the brief, `apps/agents/src/mastra/lib/{agent-mode,product-brief}.ts`
+with upstream's `crew.ts` factories (`createExampleAgent()`, `createSummaryAgent()`; project mode
+sets a 3-minute server timeout). A PRD product's `example-agent` gets Part A's tool from
+`capabilities.computer` in the brief through `createProductComputerTools`.
+
+*Part E — the scaffold builder.* Skip: `agents/scaffold-builder.ts`, the
+`prepare-scaffold`/`read-prd`/`scaffold-project` tools, `lib/{prd-drafts,scaffold-reply,
+scaffold-recovery,service-verification,project-setup-preflight,database-setup-mode}.ts`, the `pg`
+dependency in `apps/agents`, the RDS certificate copy in `apps/agents/Dockerfile`, and the package
+image. If you take upstream's `crew.ts`, `middleware/auth.ts` or `middleware/a2ui.ts` whole, they
+import some builder files statically; either copy those files too (inert outside
+`PRECAST_AGENT_MODE=scaffold-builder`) or drop the imports with their builder branches.
+
+**Advisory files touched.**
+
+- `agentbase.import.json`: upstream added `scaffold-builder`'s `computer` block. Don't copy it;
+  add your own agent's block (Part A, step 6) if you want one.
+- `packages/shared/src/env.ts`: new optional `PRECAST_AGENT_MODE` (`project` default),
+  `PRECAST_PRODUCT_BLUEPRINT_JSON`, `DATABASE_CA_PEM`, and builder-only
+  `PRECAST_TEMPLATE_REVISION`, `PRECAST_PACKAGE_IMAGE_ENABLED`. All optional, so `requiredEnv`
+  is unchanged. Copy only what the parts you adopt read.
+- `packages/shared/src/database.ts`: Part C.
+- `.env.example`: a `PRECAST_SERVICE_SETUP…` block for the builder; copy only the commented
+  `PRECAST_DB_NAMESPACE` if you adopt Part C.
+- `package.json`: `package:image` and `setup:services` scripts and the `ssh2` devDependency are
+  builder-only; skip them.
+- `apps/agents/src/mastra/lib/request-context.spec.ts`, `middleware/auth.spec.ts`: take the new
+  cases for what you ported in Part A, steps 2–3.
+- `apps/web/test/repo-hygiene.spec.ts`: SMOKE-021 now requires `pnpm/action-setup` before
+  `actions/setup-node` in every CI job. Take it if your workflows follow that order.
+- `.github/workflows/package-image.yml`, `docker/package-image.Dockerfile`,
+  `apps/web/test/package-image.spec.ts`: the builder's dependency image. Skip.
+
+**Verify.**
+
+```bash
+pnpm verify:poc && pnpm test
+pnpm emit:import-manifest   # Part A: defaultImport becomes "full-crew"
+```
+
+With Part A, ask the agent in a Raya DM to open one of its declared sites: Raya asks the member to
+approve Computer access the first time, then the agent reports what it saw.
+
 ## v0.12.4: the chat log scrolls and the message box stays on screen (2026-10-30)
 
 The home page grew with every turn, so a long conversation pushed the message box below the fold.

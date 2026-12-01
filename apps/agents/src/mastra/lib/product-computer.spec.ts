@@ -4,6 +4,7 @@ import {
   ProductComputerClient,
   productComputerInput,
   createProductComputerTools,
+  createComputerTools,
   terminalComputerRun,
   enforceBrowserInteraction,
   productComputerFailure,
@@ -94,6 +95,23 @@ describe('generated-agent Computer isolation', () => {
       'permanent_delete',
     ])
       expect(productComputerInput.safeParse({ operation }).success).toBe(false);
+  });
+  // AGT-COMPUTER-ANY-AGENT (v0.13.0): a derived project's own agent gets the same tool from its
+  // Computer capability alone, validated by the shared schema; no capability means no tool.
+  it('gives any agent the browser tool from a validated capability, without a PRD blueprint', () => {
+    expect(createComputerTools('chiron', null)).toEqual({});
+    expect(createComputerTools('chiron', undefined)).toEqual({});
+    const tools = createComputerTools('chiron', {
+      domains: ['hr.example.com'],
+      purpose: 'Check a new hire’s status in the HR portal.',
+    }) as Record<string, { id: string; description: string }>;
+    expect(Object.keys(tools)).toEqual(['productComputer']);
+    expect(tools.productComputer.id).toBe('product-computer');
+    expect(tools.productComputer.description).toContain('owner’s approval');
+    expect(() =>
+      createComputerTools('chiron', { domains: ['*.example.com'], purpose: 'Wildcards are refused.' }),
+    ).toThrow();
+    expect(() => createComputerTools('chiron', { domains: ['hr.example.com'], purpose: 'x' })).toThrow();
   });
   it('accepts only declared exact HTTPS domains without embedded credentials or other ports', () => {
     expect(

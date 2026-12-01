@@ -2,7 +2,13 @@ import { randomUUID, createHash } from 'node:crypto';
 import { z } from 'zod';
 import { createTool } from '@mastra/core/tools';
 import type { ToolsInput } from '@mastra/core/agent';
-import { parseApiEnv, prdCapabilities, type PrdBlueprint } from '@precast/shared';
+import {
+  parseApiEnv,
+  prdCapabilities,
+  prdCapabilitiesSchema,
+  type PrdBlueprint,
+  type PrdCapabilities,
+} from '@precast/shared';
 import { AgentBaseComputerClient, ComputerApiError, argumentDigest } from './agentbase-computer';
 import { currentRayaScopeKey } from './request-context';
 import { getMastraStore } from './storage';
@@ -334,11 +340,30 @@ export function approvedBrowserUrl(url: string | undefined, domains: string[]): 
   return parsed;
 }
 
+/** What a product agent may do on the member's Computer: exact domains, sign-ins, interaction mode, purpose. */
+export type ComputerCapability = NonNullable<PrdCapabilities['computer']>;
+
+/** The browser tool for a PRD-built product assistant, from its blueprint (none when it asks for no Computer). */
 export function createProductComputerTools(
   agentId: string,
   brief: PrdBlueprint | null,
 ): ToolsInput {
-  const capability = brief && prdCapabilities(brief).computer;
+  return createComputerTools(agentId, brief && prdCapabilities(brief).computer);
+}
+
+/**
+ * v0.13.0 — the same browser tool for any agent, given only its Computer capability. A derived
+ * project's own agent (no PRD blueprint) passes the same domains and purpose it declares in
+ * agentbase.import.json's `computer` block; the shared schema validates them here too.
+ */
+export function createComputerTools(
+  agentId: string,
+  requested: z.input<typeof prdCapabilitiesSchema>['computer'] | undefined,
+): ToolsInput {
+  if (!requested) return {};
+  const capability: ComputerCapability | null = prdCapabilitiesSchema.parse({
+    computer: requested,
+  }).computer;
   if (!capability) return {};
   return {
     productComputer: createTool({

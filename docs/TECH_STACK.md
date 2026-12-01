@@ -40,7 +40,7 @@ remote repository, database service or signed Computer image is introduced.
 **Public Computer preview (2026-11-13):** the existing web A2A route can return
 `text/event-stream` progress events every five seconds and one sanitized terminal result;
 JSON callers retain the original response. The client incrementally decodes bounded UTF-8
-frames. Upstream A2A still uses `message/send`, so answers arrive at completion. An approved connected
+frames. With a text listener the client calls upstream `message/stream` and forwards text as it arrives; a broken stream is never retried with `message/send`. An approved connected
 preview uses project-local `ssh2` 1.17.0 and srv.us SSH reverse forwarding to
 the web loopback port. The earlier manual operator setup is superseded by the gated automatic flow above.
 The Developer Computer needs a signed, expiring network exception for srv.us:22 and its exact

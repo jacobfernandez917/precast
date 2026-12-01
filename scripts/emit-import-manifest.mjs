@@ -41,6 +41,22 @@ const orchestratorPath = join(root, 'apps', 'agents', 'src', 'mastra', 'agents',
  */
 const DEFAULT_IMPORT = 'orchestrator-only';
 
+/** The template's own builder runs alone (no orchestrator), so its import is flat either way. */
+const SCAFFOLD_BUILDER_ID = 'scaffold-builder';
+
+/**
+ * v0.13.0 — an agent named in the manifest's `computer` block asks the member for Computer
+ * access in its own name, so it must be addressable from Raya: "orchestrator-only" would keep
+ * it internal. Any such crew member makes the default "full-crew", whatever its id (a derived
+ * project's own agent, not just `example-agent`).
+ */
+export function defaultImportFor(manifest, orchestratorId) {
+  const agents = Array.isArray(manifest?.computer?.agents) ? manifest.computer.agents : [];
+  return agents.some((id) => id !== orchestratorId && id !== SCAFFOLD_BUILDER_ID)
+    ? 'full-crew'
+    : DEFAULT_IMPORT;
+}
+
 /**
  * Read `ORCHESTRATOR_ID` from the orchestrator agent module — the single source
  * of truth — without importing it (the module pulls in the whole Mastra agent
@@ -89,9 +105,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   manifest.requiredEnv = required;
   manifest.orchestration = {
     orchestrator: orchestratorId,
-    defaultImport: manifest.computer?.agents?.includes('example-agent')
-      ? 'full-crew'
-      : DEFAULT_IMPORT,
+    defaultImport: defaultImportFor(manifest, orchestratorId),
   };
   writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
   console.log('agentbase.import.json requiredEnv =', JSON.stringify(required));
