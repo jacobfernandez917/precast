@@ -36,6 +36,7 @@ It provides:
 ├── .nvmrc                     ← Node version pin
 ├── .env.example               ← Env var template (single root .env; no per-app .env)
 ├── .dockerignore              ← Docker build exclusions
+├── docker-compose.yml         ← the web app alone in a container, on `WEB_PORT` (optional)
 ├── .lintstagedrc.json         ← Lint-staged configuration
 │
 ├── .claude/

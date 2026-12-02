@@ -14,6 +14,7 @@
     ".prettierrc",
     "AGENTS.md",
     "CLAUDE.md",
+    "docker-compose.yml",
     "apps/web/app/theme/apc-themes.css",
     "apps/web/app/theme/apc.tokens.json",
     "eslint.config.js",

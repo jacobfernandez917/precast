@@ -1,0 +1,30 @@
+# The web app (Next.js) in a container, from the same image CI builds.
+#   docker compose up --build        → http://localhost:<WEB_PORT>
+#
+# Only the web app runs here. `pnpm poc` stays the everyday way to run both apps on this
+# computer; Postgres and Redis are always remote (CLAUDE.md §4.5) and come from the root `.env`.
+#
+# The port is the project's own WEB_PORT, read from the root `.env` (which Compose also uses
+# for the `${...}` values below), so the container answers where `pnpm poc` would and
+# BETTER_AUTH_URL already matches. The fallback after `:-` is kept current by `pnpm set-ports`.
+#
+# Chat needs agents the container can reach. The local agents app binds 127.0.0.1 on the
+# host, which a container cannot see, so with Compose use the AgentBase-hosted agents
+# (`PRECAST_LOCAL_AGENTS=0` in `.env`).
+services:
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    env_file:
+      - path: .env
+        required: false
+    # `.env` binds the host run to 127.0.0.1; inside the container the server must listen on
+    # every interface or the published port reaches nothing.
+    environment:
+      HOSTNAME: 0.0.0.0
+      WEB_HOST: 0.0.0.0
+      PORT: ${WEB_PORT:-45001}
+    ports:
+      - '${WEB_PORT:-45001}:${WEB_PORT:-45001}'
+    restart: unless-stopped

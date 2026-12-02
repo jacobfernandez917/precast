@@ -230,3 +230,47 @@ describe('docker: runtime images prefer IPv4', () => {
     expect(src).not.toMatch(/ENV\s+NODE_OPTIONS/);
   });
 });
+
+/**
+ * WEB-046: the root `docker-compose.yml` runs only the web app, from its own Dockerfile, on the
+ * project's generated WEB_PORT. Postgres and Redis stay remote (ADR-002), and the agents run on
+ * AgentBase or through `pnpm poc`, so a second service here is a regression. The port comes
+ * from `.env` (the same value `pnpm poc` and BETTER_AUTH_URL use); a hard-coded one would leave
+ * sign-in expecting a different origin than the browser opens. Its fallback must match the env
+ * schema's default, which `pnpm set-ports` rewrites together.
+ */
+describe('docker: compose runs only the web app on WEB_PORT', () => {
+  const compose = stripComments(readFileSync(join(REPO_ROOT, 'docker-compose.yml'), 'utf8'));
+  const servicesBlock = compose.split(/^services:\s*$/m)[1] ?? '';
+  const services = [...servicesBlock.matchAll(/^ {2}([\w-]+):\s*$/gm)].map((m) => m[1]);
+  const envSchema = readFileSync(join(REPO_ROOT, 'packages/shared/src/env.ts'), 'utf8');
+  const defaultWebPort = /WEB_PORT:\s*z\.coerce\.number\(\)\.default\((\d+)\)/.exec(envSchema)?.[1];
+  const port = `\\$\\{WEB_PORT:-${defaultWebPort}\\}`;
+
+  it('declares exactly one service, web', () => {
+    expect(services).toEqual(['web']);
+  });
+
+  it('builds the web Dockerfile from the repo root', () => {
+    expect(compose).toMatch(/^\s+context: \.\s*$/m);
+    expect(compose).toMatch(/^\s+dockerfile: apps\/web\/Dockerfile\s*$/m);
+  });
+
+  it('publishes WEB_PORT on WEB_PORT, and the server listens there on every interface', () => {
+    expect(defaultWebPort, 'env.ts must default WEB_PORT').toBeTruthy();
+    expect(compose).toMatch(new RegExp(`^\\s+- ['"]?${port}:${port}['"]?\\s*$`, 'm'));
+    expect(compose).toMatch(new RegExp(`^\\s+PORT: ['"]?${port}['"]?\\s*$`, 'm'));
+    expect(compose).toMatch(/^\s+HOSTNAME: 0\.0\.0\.0\s*$/m);
+  });
+
+  it('hard-codes no port and leaves BETTER_AUTH_URL to .env', () => {
+    const literalPorts = compose.replace(/\$\{WEB_PORT:-\d+\}/g, '').match(/\b\d{4,5}\b/g) ?? [];
+    expect(literalPorts, 'every port must come from WEB_PORT').toEqual([]);
+    expect(compose).not.toMatch(/BETTER_AUTH_URL/);
+  });
+
+  it('reads the root .env without requiring it, and never sets NODE_OPTIONS', () => {
+    expect(compose).toMatch(/path: \.env\s+required: false/);
+    expect(compose).not.toMatch(/NODE_OPTIONS/);
+  });
+});

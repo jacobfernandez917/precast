@@ -122,6 +122,32 @@ says so** — silence means the entry is incomplete, not that there's nothing to
   **Verify.** The command(s) that prove the upgrade landed.
 -->
 
+## Unreleased: the web app in Docker Compose
+
+**What changed.** A root `docker-compose.yml` runs the web app (Next.js) alone in a container
+built from `apps/web/Dockerfile`: `docker compose up --build`, then
+`http://localhost:<WEB_PORT>`. The port is the project's own `WEB_PORT` from the root `.env`,
+the address `pnpm poc` serves and `BETTER_AUTH_URL` names, so sign-in works unchanged. Compose
+sets only the container's bind address (`HOSTNAME`, `WEB_HOST`) and `PORT`. It is optional:
+`pnpm poc` still runs both apps natively, and Postgres, Redis and the agents never go in
+Compose. A container cannot reach the local agents app (it binds `127.0.0.1`), so chat in
+Compose needs the AgentBase-hosted agents (`PRECAST_LOCAL_AGENTS=0`). CLAUDE.md §4.5 now allows
+this one service instead of forbidding Compose outright, and `pnpm set-ports` keeps the file's
+fallback port in step.
+
+**Handled by `pnpm precast:update`.** `docker-compose.yml` (new), `scripts/set-ports.mjs`,
+`CLAUDE.md`, `precast.manifest.json`.
+
+**Manual steps.** None. A project whose `WEB_PORT` differs from its `env.ts` default can run
+`pnpm set-ports --web=<its WEB_PORT>` to bring the fallback in line; Compose uses `.env` either
+way.
+
+**Advisory files touched.** `apps/web/test/docker-build.spec.ts`: copy the
+`docker: compose runs only the web app on WEB_PORT` block (WEB-046).
+
+**Verify.** `docker compose config --no-interpolate`, then `pnpm test`. To run it:
+`docker compose up --build` and open `http://localhost:<WEB_PORT>`.
+
 ## v0.13.0: your own agent can use the member's Computer, and Precast builds projects from Raya (2026-12-01)
 
 Minor release: new capabilities, nothing an existing project must adopt. Every part below is

@@ -233,7 +233,7 @@ are remote/managed services reached through the root `.env` (`DATABASE_URL`,
 | Mastra (host dev) | 45000 | agent API + Studio (`MASTRA_PORT`) |
 | Web (host dev)    | 45001 | web app (`WEB_PORT`)               |
 
-**A project owns one consecutive pair of ports**, assigned in stack order (agents → web). `pnpm bootstrap` picks that pair **at random, verified free, inside `45000`–`49100`**; `pnpm set-ports --auto` re-picks one any time, and explicit `--mastra` / `--web` flags pin either port. The values above are what this boilerplate ships with as an example; `pnpm dev`, `pnpm poc` and the Dockerfiles all use them.
+**A project owns one consecutive pair of ports**, assigned in stack order (agents → web). `pnpm bootstrap` picks that pair **at random, verified free, inside `45000`–`49100`**; `pnpm set-ports --auto` re-picks one any time, and explicit `--mastra` / `--web` flags pin either port. The values above are what this boilerplate ships with as an example; `pnpm dev`, `pnpm poc` and the Dockerfiles all use them. The root `docker-compose.yml` publishes the web app on `WEB_PORT` too, read from `.env`; `pnpm set-ports` keeps its fallback in step.
 
 Why that range and shape:
 

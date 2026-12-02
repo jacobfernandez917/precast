@@ -205,6 +205,9 @@ export async function main() {
     counter,
   );
 
+  // Compose reads WEB_PORT from .env; this is only the fallback when .env has none.
+  edit('docker-compose.yml', [[/(\$\{WEB_PORT:-)\d+(\})/g, `$1${web}$2`]], counter);
+
   // ── pnpm scripts + test harness ────────────────────────────────────────────
   // Global regexes: `dev` and `dev:verbose` both carry `next dev -p <port>`, and
   // a non-global replace would silently update only the first of them.
