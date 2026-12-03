@@ -41,6 +41,7 @@
     "apps/web/test/apc-theme.spec.ts",
     "apps/web/test/bootstrap-llm.spec.ts",
     "apps/web/test/docker-build.spec.ts",
+    "apps/web/test/env-groups.spec.ts",
     "apps/web/test/import-manifest.spec.ts",
     "apps/web/test/poc.spec.ts",
     "apps/web/test/package-image.spec.ts",

@@ -239,6 +239,7 @@ HANDOFF.md is a snapshot; PROGRESS.md is the long-form ledger. On disagreement a
 - Validate env at boot. Missing required vars → fail fast.
 - All secrets in environment variables, never in code.
 - `.env.example` is the source of truth for env var schema.
+- **Grouped by the app that reads it.** `.env.example` (and the `.env` made from it) has three groups, in this order: **SHARED** (read by both apps: database, Redis, the AgentBase Application, `AGENT_API_TOKEN`, logging), **AGENTS** (read only by `apps/agents`) and **WEB** (read only by `apps/web`). Every new variable goes in the group of the app that reads it, under a `# ── Topic ──` subheading; when a variable starts or stops being read by an app, move it. Enforced by `apps/web/test/env-groups.spec.ts` (WEB-047).
 - **Single root `.env`.** The repo uses ONE `.env` at the root — **never** create per-app `.env` files in `apps/agents` or `apps/web`. Local dev/start scripts load the root `.env` via `dotenv-cli` (`dotenv -e ../../.env -- …`); `pnpm poc` reads it and passes it to both apps; production supplies vars from the real environment. `.gitignore` ignores `.env` at any depth so a stray per-app file can't be committed.
 
 ### 4.5 Ports & local runs

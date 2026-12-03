@@ -122,6 +122,31 @@ says so** — silence means the entry is incomplete, not that there's nothing to
   **Verify.** The command(s) that prove the upgrade landed.
 -->
 
+## Unreleased: `.env` grouped by the app that reads each variable
+
+**What changed.** `.env.example` is now in three groups, in this order: **SHARED** (read by both
+apps: `DATABASE_URL`, `PRECAST_DB_NAMESPACE`, `REDIS_URL`, the AgentBase Application credentials,
+`AGENT_API_TOKEN`, `LOG_LEVEL`), **AGENTS** (Mastra, the model, telemetry and the builder's setup
+switches) and **WEB** (web port and host, the transport to the agents, sign-in and chat limits).
+No variable was added, removed or renamed, and no default changed. CLAUDE.md §4.4 makes the
+grouping a rule, and a new guard (WEB-047) checks each variable against the apps' source.
+
+**Handled by `pnpm precast:update`.** `CLAUDE.md`, `precast.manifest.json`.
+
+**Manual steps.**
+
+1. Copy `.env.example` (advisory), keeping any variables your project added: put each in the
+   group of the app that reads it.
+2. Optionally reorder your own `.env` the same way. Every script that writes `.env` replaces a
+   line in place by its key, so the order is free.
+3. Copy `apps/web/test/env-groups.spec.ts`. If your project reads a variable from somewhere other
+   than `apps/agents/src`, `apps/web/app`, `apps/web/instrumentation.ts`,
+   `apps/web/next.config.ts` or `packages/shared/src`, add that path to the spec.
+
+**Advisory files touched.** `.env.example`, `apps/web/test/env-groups.spec.ts` (new).
+
+**Verify.** `pnpm --filter @precast/web test -- env-groups.spec.ts`.
+
 ## Unreleased: rich messages in, safe Markdown out
 
 **What changed.** The baseline chat now renders agent replies with Astryx Markdown instead of

@@ -230,7 +230,7 @@ pnpm dev                               # all apps, or: pnpm dev:agents / pnpm de
 
 The web app runs at `http://localhost:45001` and the Mastra agent API + Studio playground at `http://localhost:45000`. The placeholder example agent needs a model to converse (build/test work without one): models come from your organisation's AgentBase LLM gateway, so set `AGENTBASE_LLM_MODEL` (a slug from `agentbase.list_models`) plus the Application credentials (`AGENTBASE_URL`, `AGENTBASE_TOKEN_URL`, `AGENTBASE_CLIENT_ID`, `AGENTBASE_CLIENT_SECRET`) in `.env`, or answer the bootstrap prompt. No vendor API key is read anywhere; AgentBase holds the provider keys.
 
-There is a **single `.env` at the repo root** — don't create per-app `.env` files. The dev/start scripts load it (via `dotenv-cli`), `pnpm poc` reads it and passes it to both apps, and production uses the real environment.
+There is a **single `.env` at the repo root** — don't create per-app `.env` files. The dev/start scripts load it (via `dotenv-cli`), `pnpm poc` reads it and passes it to both apps, and production uses the real environment. Its variables are grouped by the app that reads them: **SHARED** (both apps), **AGENTS** (`apps/agents`) and **WEB** (`apps/web`), so you can see what each app needs when it is deployed on its own.
 
 **Local logging.** Both dev terminals log through pino, keyed off `LOG_LEVEL` (agents via Mastra's logger, web via `apps/web/app/lib/logger.ts`). The default `info` shows info/warn/error; for the detailed firehose (every request + A2A/tool call) run the verbose variants — which force `LOG_LEVEL=debug` without editing `.env`:
 

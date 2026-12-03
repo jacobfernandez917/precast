@@ -34,7 +34,7 @@ It provides:
 ├── .prettierignore            ← Formatting exclusions
 ├── .editorconfig              ← Editor settings
 ├── .nvmrc                     ← Node version pin
-├── .env.example               ← Env var template (single root .env; no per-app .env)
+├── .env.example               ← Env var template, grouped SHARED / AGENTS / WEB (single root .env)
 ├── .dockerignore              ← Docker build exclusions
 ├── docker-compose.yml         ← the web app alone in a container, on `WEB_PORT` (optional)
 ├── .lintstagedrc.json         ← Lint-staged configuration
@@ -192,6 +192,7 @@ On disagreement between docs:
 - `zod` at all external boundaries (HTTP body, env vars, API payloads).
 - Env validation in `packages/shared/src/env.ts`.
 - **Single root `.env`** — the only env file in the monorepo; no per-app `.env` in `apps/*`. Dev/start scripts load it via `dotenv-cli`; `pnpm poc` reads it and passes it to both apps; production from the real environment.
+- **Grouped by app** — `.env.example` has three groups, in order: SHARED (read by both apps), AGENTS (`apps/agents` only), WEB (`apps/web` only). A variable goes in the group of the app that reads it; `apps/web/test/env-groups.spec.ts` checks this against the apps' source.
 
 ### 4.5 Logging
 
