@@ -26,7 +26,6 @@
   ],
   "advisory": [
     ".env.example",
-    ".github/dependabot.yml",
     ".github/workflows/ci.yml",
     ".github/workflows/package-image.yml",
     "agentbase.import.json",

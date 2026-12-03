@@ -122,6 +122,29 @@ says so** — silence means the entry is incomplete, not that there's nothing to
   **Verify.** The command(s) that prove the upgrade landed.
 -->
 
+## Unreleased: no automatic Dependabot pull requests
+
+**What changed.** `.github/dependabot.yml` is gone, so Dependabot no longer opens weekly
+version-bump pull requests for npm packages (`deps:`), GitHub Actions (`ci:`) or Docker base
+images (`docker:`). Versions are pinned on purpose (`docs/TECH_STACK.md`), and the bump PRs piled
+up unmerged. `pnpm deps:update` stays the way to move versions, deliberately and all at once. The
+CI workflow is unchanged: it still checks every push and pull request.
+
+**Handled by `pnpm precast:update`.** None. The file was advisory, and the sync never deletes
+a file for you.
+
+**Manual steps.**
+
+1. Delete `.github/dependabot.yml`.
+2. Close the Dependabot pull requests already open: `gh pr list --author app/dependabot`, then
+   `gh pr close <number>` for each. Dependabot reopens none once the file is gone.
+3. Dependabot security updates are a separate repository setting (Settings → Code security).
+   Turn them off there too if you want no Dependabot pull requests at all.
+
+**Advisory files touched.** `.github/dependabot.yml` (removed).
+
+**Verify.** `test ! -e .github/dependabot.yml`.
+
 ## Unreleased: the web app in Docker Compose
 
 **What changed.** A root `docker-compose.yml` runs the web app (Next.js) alone in a container
