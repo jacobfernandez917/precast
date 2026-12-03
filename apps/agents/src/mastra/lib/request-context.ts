@@ -48,6 +48,8 @@ export interface RequestContext {
    * to attach it to the reply. Set by the tool, taken once by the middleware.
    */
   pendingCard?: unknown[];
+  /** Raya handoffs `hand_off` made during this turn, taken once by the handoff middleware. */
+  pendingHandoffs?: Array<{ to: string; request: string }>;
 }
 
 const storage = new AsyncLocalStorage<RequestContext>();
@@ -135,6 +137,33 @@ export function pendingCardReader(): () => unknown[] | undefined {
     if (store) delete store.pendingCard;
     return card;
   };
+}
+
+export type AddHandoffResult = 'added' | 'no_turn' | 'duplicate' | 'full';
+
+/**
+ * Hold one handoff for the current turn's reply. One per teammate (the first request wins, as
+ * Raya keeps it) and at most `max`, so the tool can tell the model what Raya will not read.
+ */
+export function addPendingHandoff(
+  handoff: { to: string; request: string },
+  max: number,
+): AddHandoffResult {
+  const store = storage.getStore();
+  if (!store) return 'no_turn';
+  const list = (store.pendingHandoffs ??= []);
+  if (list.some((h) => h.to === handoff.to)) return 'duplicate';
+  if (list.length >= max) return 'full';
+  list.push(handoff);
+  return 'added';
+}
+
+/** The handoffs waiting for this turn's reply, removed so they are attached once. */
+export function takePendingHandoffs(): Array<{ to: string; request: string }> {
+  const store = storage.getStore();
+  const list = store?.pendingHandoffs ?? [];
+  if (store) delete store.pendingHandoffs;
+  return list;
 }
 
 /**

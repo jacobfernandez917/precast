@@ -5,6 +5,7 @@ import { parseApiEnv } from '@precast/shared';
 import { getMastraStore } from './lib/storage';
 import { agentAuthMiddleware, assertAgentApiAuthConfigured } from './middleware/auth';
 import { a2uiMiddleware } from './middleware/a2ui';
+import { handoffMiddleware } from './middleware/handoff';
 import { telemetryMiddleware } from './middleware/telemetry';
 import { crew, crewAgents } from './crew';
 import { isAgentBaseLlmConfigured } from './lib/agentbase-model';
@@ -90,8 +91,9 @@ export const mastra = new Mastra({
     port: env.MASTRA_PORT,
     // One telemetry log record per A2A call (first, so a refused call is counted
     // too), then static bearer token auth for agent API routes (off when
-    // AGENT_API_TOKEN is unset), then A2UI cards. Order matters: auth opens the
-    // per-request store that `show_card` writes to and the A2UI middleware reads.
-    middleware: [telemetryMiddleware, agentAuthMiddleware, a2uiMiddleware],
+    // AGENT_API_TOKEN is unset), then A2UI cards, then Raya handoffs. Order matters: auth
+    // opens the per-request store that `show_card` and `hand_off` write to and the A2UI and
+    // handoff middleware read.
+    middleware: [telemetryMiddleware, agentAuthMiddleware, a2uiMiddleware, handoffMiddleware],
   },
 });

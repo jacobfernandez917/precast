@@ -771,6 +771,56 @@ Liveness probes (`GET /api/agents`, which `pnpm poc` and AgentBase's readiness c
 
 ---
 
+### 7.14 Handing work to another agent in a Raya team
+
+In a Raya team with **Only explicit handoffs ask an agent** on, an `@mention` in an agent's reply
+only names a teammate. To ask one to act, the reply carries a data part beside its text:
+
+```json
+{
+  "kind": "data",
+  "data": {
+    "rayaHandoff": {
+      "v": 1,
+      "handoffs": [{ "to": "reviewer", "request": "Review the login fix in PR 42." }]
+    }
+  }
+}
+```
+
+A model cannot write a data part, so Precast gives it a tool. Turn it on per agent:
+
+```ts
+import { handoffTools, HAND_OFF_INSTRUCTIONS } from '../tools/hand-off';
+
+export const myAgent = new Agent({
+  instructions: `${myInstructions}\n\n${HAND_OFF_INSTRUCTIONS}`,
+  tools: { ...myTools, ...handoffTools },
+  // ...
+});
+```
+
+The example agent ships with it on. Remove both lines if the agent never works in a Raya team.
+
+| Piece              | Where                    | What it does                                                                                                                 |
+| ------------------ | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `hand_off` tool    | `tools/hand-off.ts`      | One call per teammate: its handle and the request it is sent. Says so when a teammate was already asked or the reply is full |
+| Handoff slot       | `lib/request-context.ts` | Holds this turn's handoffs only, one per teammate, at most 5; concurrent turns never see each other's                        |
+| Handoff middleware | `middleware/handoff.ts`  | Appends one `rayaHandoff` data part to the `message/send` reply, in the task's last artifact where Raya reads it             |
+| Part format        | `lib/raya-handoff.ts`    | The input schema, Raya's limits, the part for either A2A version, and where it attaches                                      |
+
+Raya decides everything else from its own records: who sent it, the team, thread and hop. Its
+chain limits, its rule that a turn which read an attachment hands off to no one, and its live
+membership check all still apply. A team with the setting off ignores the part, and Raya's prompt
+tells the agent which way applies, so the tool's instructions follow the prompt: call `hand_off`
+where it asks for a `rayaHandoff` part, write the `@handle` where it asks for that.
+
+Current limits:
+
+- Handoffs attach to `message/send` replies, which is how Raya calls agents. A streamed turn
+  logs and drops them.
+- Raya reads the 0.3 part shape (`kind: "data"`). On the A2A 1.0 wire the part has no `kind`.
+
 ## 8. Source references
 
 **Precast**

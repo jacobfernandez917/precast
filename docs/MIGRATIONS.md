@@ -122,6 +122,36 @@ says so** — silence means the entry is incomplete, not that there's nothing to
   **Verify.** The command(s) that prove the upgrade landed.
 -->
 
+## Unreleased: agents can hand work to another agent in a Raya team
+
+**What changed.** A Raya team can turn on **Only explicit handoffs ask an agent**. There, an
+`@mention` in an agent's reply only names a teammate, and an agent asks one to act with a
+`rayaHandoff` data part beside its text. A model cannot write a data part, so a `hand_off` tool
+holds each handoff for the turn (one per teammate, at most 5) and a new middleware appends them to
+the `message/send` reply as one part, where Raya reads it. The example agent has it on, and its
+instructions say to call the tool only where Raya's prompt asks for that part and to write the
+`@handle` where it does not. Raya still applies its own chain limits and membership check, and
+ignores the part in a team with the setting off. See INTEGRATION_AGENTBASE.md §7.14.
+
+**Handled by `pnpm precast:update`.** None. The agents app is your code.
+
+**Manual steps.**
+
+1. **Copy into `apps/agents/src/mastra/`:** `lib/raya-handoff.ts`, `tools/hand-off.ts`,
+   `middleware/handoff.ts`, and the tests `middleware/handoff.spec.ts` and
+   `handoff.integration.spec.ts`.
+2. **Add the handoff slot to `lib/request-context.ts`:** the `pendingHandoffs` field on
+   `RequestContext`, and `addPendingHandoff` and `takePendingHandoffs` after `pendingCardReader`.
+3. **Register the middleware** in `index.ts`, inside the auth middleware:
+   `middleware: [telemetryMiddleware, agentAuthMiddleware, a2uiMiddleware, handoffMiddleware]`.
+4. **Turn it on per agent** that works in a Raya team: `...handoffTools` in its `tools`, and
+   `HAND_OFF_INSTRUCTIONS` appended to its instructions.
+
+**Advisory files touched.** None.
+
+**Verify.** `pnpm --filter @precast/agents exec vitest run src/mastra/middleware/handoff.spec.ts
+src/mastra/handoff.integration.spec.ts` (AGT-053, AGT-054).
+
 ## Unreleased: `.env` grouped by the app that reads each variable
 
 **What changed.** `.env.example` is now in three groups, in this order: **SHARED** (read by both
