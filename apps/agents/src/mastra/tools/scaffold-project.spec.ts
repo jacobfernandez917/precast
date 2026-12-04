@@ -26,6 +26,7 @@ const calls = vi.hoisted(() => ({
   loadPrdDraft: vi.fn(),
   pendingPrdDraft: vi.fn(),
   settlePrdDraft: vi.fn(),
+  bindPrdDraft: vi.fn(),
 }));
 vi.mock('../lib/agentbase-computer', () => ({
   AgentBaseComputerClient: class {
@@ -78,6 +79,8 @@ vi.mock('../lib/prd-drafts', () => ({
   loadPrdDraft: calls.loadPrdDraft,
   pendingPrdDraft: calls.pendingPrdDraft,
   settlePrdDraft: calls.settlePrdDraft,
+  bindPrdDraft: calls.bindPrdDraft,
+  draftProject: (d: { projectSlug?: string }) => d.projectSlug,
 }));
 import { scaffoldProject, scaffoldProjectOutput } from './scaffold-project';
 const input = {
@@ -124,6 +127,30 @@ describe('AGT-039 PRD Computer orchestration', () => {
     calls.pendingPrdDraft.mockResolvedValue({ id: prdId });
     await expect(scaffoldProject(input)).rejects.toThrow(/pending PRD/);
     expect(calls.createRun).not.toHaveBeenCalled();
+  });
+  it('T349-010 refuses a PRD read for another project before anything is written', async () => {
+    vi.stubEnv('PRECAST_AGENT_MODE', 'scaffold-builder');
+    vi.stubEnv('PRECAST_SERVICE_SETUP_ENABLED', '1');
+    vi.stubEnv('PRECAST_PRD_BUILD_ENABLED', '1');
+    const loaded = await calls.loadPrdDraft();
+    calls.loadPrdDraft.mockResolvedValue({ ...loaded, projectSlug: 't344-prd-expenses' });
+    await expect(
+      scaffoldProject({ ...input, projectName: 't344-plain-notes', prdId }),
+    ).rejects.toThrow(/read for t344-prd-expenses.*No project was created/);
+    expect(calls.createRun).not.toHaveBeenCalled();
+    expect(calls.bindPrdDraft).not.toHaveBeenCalled();
+    expect(calls.commands).toHaveLength(0);
+  });
+  it("T349-011 another project's pending PRD does not hold up a plain scaffold", async () => {
+    vi.stubEnv('PRECAST_PRD_BUILD_ENABLED', '1');
+    calls.pendingPrdDraft.mockResolvedValue({ id: prdId, projectSlug: 't344-prd-expenses' });
+    await expect(scaffoldProject({ ...input, projectName: 't344-plain-notes' })).rejects.not.toThrow(
+      /pending PRD/,
+    );
+    calls.pendingPrdDraft.mockResolvedValue({ id: prdId, projectSlug: 't344-plain-notes' });
+    await expect(scaffoldProject({ ...input, projectName: 't344-plain-notes' })).rejects.toThrow(
+      /pending PRD/,
+    );
   });
   it('refuses a PRD app before creating a run without the gate and connected services', async () => {
     vi.stubEnv('PRECAST_AGENT_MODE', 'scaffold-builder');

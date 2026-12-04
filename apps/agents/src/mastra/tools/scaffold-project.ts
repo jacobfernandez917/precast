@@ -9,7 +9,13 @@ import {
 import { currentAgentBaseProof } from '../lib/request-context';
 import { resolveAgentMode } from '../lib/agent-mode';
 import { createServiceVerifier } from '../lib/service-verification';
-import { loadPrdDraft, pendingPrdDraft, settlePrdDraft } from '../lib/prd-drafts';
+import {
+  bindPrdDraft,
+  draftProject,
+  loadPrdDraft,
+  pendingPrdDraft,
+  settlePrdDraft,
+} from '../lib/prd-drafts';
 import { resolveDatabaseSetupMode } from '../lib/database-setup-mode';
 import { preserveScaffold, scaffoldRecovery } from '../lib/scaffold-recovery';
 import {
@@ -98,7 +104,13 @@ export async function scaffoldProject(
     .regex(/^[a-f0-9]{40}$/)
     .optional()
     .parse(process.env.PRECAST_TEMPLATE_REVISION?.trim() || undefined);
-  if (!parsed.prdId && process.env.PRECAST_PRD_BUILD_ENABLED === '1' && (await pendingPrdDraft()))
+  const pending =
+    !parsed.prdId && process.env.PRECAST_PRD_BUILD_ENABLED === '1'
+      ? await pendingPrdDraft()
+      : undefined;
+  // T-349: a pending PRD read for another project does not hold up this one's plain scaffold.
+  const pendingFor = pending && draftProject(pending);
+  if (pending && (!pendingFor || pendingFor === parsed.projectName))
     throw new Error(
       'This conversation has a pending PRD. Read it successfully and include its draft ID, or explicitly discard it before a plain scaffold. No project was created.',
     );
@@ -109,6 +121,11 @@ export async function scaffoldProject(
       'The requested database setup does not match the operator-approved mode. No project, subscription or database was created.',
     );
   const draft = parsed.prdId ? await loadPrdDraft(parsed.prdId) : undefined;
+  const draftFor = draft && draftProject(draft);
+  if (draftFor && draftFor !== parsed.projectName)
+    throw new Error(
+      `That PRD was read for ${draftFor}, so it cannot be the brief for ${parsed.projectName}. No project was created.`,
+    );
   if (
     draft &&
     (resolveAgentMode() !== 'scaffold-builder' ||
@@ -150,6 +167,8 @@ export async function scaffoldProject(
       'Scaffolding must be requested from a Raya conversation with approved Computer access.',
     );
   }
+  // T-349: from here the draft is this project's brief, so another project cannot reuse it.
+  if (draft && parsed.prdId && !draftFor) await bindPrdDraft(parsed.prdId, parsed.projectName);
   const projectPath = `Projects/${parsed.projectName}`;
   const verifier = connected ? createServiceVerifier(parsed.projectName, reuse) : undefined;
   const seed = createHash('sha256')

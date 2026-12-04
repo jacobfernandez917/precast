@@ -1,7 +1,7 @@
 import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
 import { scaffoldProjectInput } from './scaffold-project';
-import { loadPrdDraft, pendingPrdDraft } from '../lib/prd-drafts';
+import { bindPrdDraft, draftProject, loadPrdDraft, pendingPrdDraft } from '../lib/prd-drafts';
 import { readPrd } from './read-prd';
 import { resolveDatabaseSetupMode } from '../lib/database-setup-mode';
 
@@ -96,10 +96,20 @@ export async function prepareScaffoldWithPrd(
 ): Promise<z.infer<typeof preparationResult>> {
   if (!input.prdId && process.env.PRECAST_PRD_BUILD_ENABLED === '1') {
     const pending = await pendingPrdDraft();
-    if (pending) input = { ...input, prdId: pending.id };
+    // T-349: a pending PRD read for another project is not this request's brief.
+    const bound = pending && draftProject(pending);
+    if (pending && (!bound || !input.projectName || bound === input.projectName))
+      input = { ...input, prdId: pending.id };
   }
   if (!input.prdId) return prepareScaffold(input);
   const draft = await loadPrdDraft(input.prdId);
+  const bound = draftProject(draft);
+  if (bound && input.projectName && bound !== input.projectName)
+    return {
+      state: 'question',
+      field: 'projectName',
+      question: `That PRD was read for ${bound}. Should I build ${bound} from it, or build ${input.projectName} from this message instead?`,
+    };
   if (draft.sourceComplete === false)
     return {
       state: 'question',
@@ -130,6 +140,7 @@ export async function prepareScaffoldWithPrd(
     Object.entries(input).filter(([, value]) => value !== undefined),
   );
   const result = prepareScaffold({ ...inferred, ...supplied });
+  if (result.state === 'ready') await bindPrdDraft(input.prdId, result.execution.projectName);
   if (result.state === 'ready' && result.execution.services === 'deferred')
     return {
       state: 'question',

@@ -29,6 +29,16 @@ export interface PrdDraft {
   analysed?: boolean;
   sourceComplete?: boolean;
   sourceError?: string;
+  /** T-349: the project this PRD is being built as, once a build names one. */
+  projectSlug?: string;
+}
+
+/**
+ * T-349: the project a PRD draft is being built as, once a build has named it. A folder the PRD
+ * merely suggests does not bind it: the person may still choose another name for that build.
+ */
+export function draftProject(draft: Pick<PrdDraft, 'projectSlug'>): string | undefined {
+  return draft.projectSlug;
 }
 
 export function attachedPrd(
@@ -109,6 +119,18 @@ export async function pendingPrdDraft(): Promise<PrdDraft | undefined> {
   );
   const draft = result.rows[0]?.payload as PrdDraft | undefined;
   return draft && (!draft.state || draft.state === 'pending') ? draft : undefined;
+}
+
+/** T-349: bind a draft to the project it is built as; refuses a draft that names another. */
+export async function bindPrdDraft(id: string, projectSlug: string): Promise<PrdDraft> {
+  const draft = await loadPrdDraft(id);
+  const bound = draftProject(draft);
+  if (bound && bound !== projectSlug)
+    throw new Error(
+      `That PRD was read for ${bound}, so it cannot be the brief for ${projectSlug}. No project was created.`,
+    );
+  if (draft.projectSlug === projectSlug) return draft;
+  return savePrdDraft({ ...draft, projectSlug });
 }
 
 export async function settlePrdDraft(id: string, state: 'complete' | 'discarded') {

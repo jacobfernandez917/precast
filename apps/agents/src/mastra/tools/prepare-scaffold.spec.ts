@@ -2,8 +2,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { prepareScaffold, prepareScaffoldWithPrd } from './prepare-scaffold';
 vi.mock('./read-prd', () => ({ readPrd: vi.fn() }));
 import { readPrd } from './read-prd';
-vi.mock('../lib/prd-drafts', () => ({ loadPrdDraft: vi.fn(), pendingPrdDraft: vi.fn() }));
-import { loadPrdDraft, pendingPrdDraft } from '../lib/prd-drafts';
+vi.mock('../lib/prd-drafts', () => ({
+  loadPrdDraft: vi.fn(),
+  pendingPrdDraft: vi.fn(),
+  bindPrdDraft: vi.fn(),
+  draftProject: (d: { projectSlug?: string }) => d.projectSlug,
+}));
+import { bindPrdDraft, loadPrdDraft, pendingPrdDraft } from '../lib/prd-drafts';
 
 describe('AGT-036 conversational scaffold preparation', () => {
   it('asks only the first missing preference, in bootstrap order, without requesting a tunnel', () => {
@@ -220,5 +225,81 @@ describe('AGT-043 existing-only database planning', () => {
     } finally {
       vi.unstubAllEnvs();
     }
+  });
+});
+
+describe('T349 a PRD is the brief only for the project it was read for', () => {
+  const prdId = '00000000-0000-4000-8000-000000000349';
+  const analysis = {
+    blueprint: { title: 'T-344 Expense Log' },
+    projectName: null,
+    model: 'gemini',
+    database: 'managed-postgres',
+    theme: 'stockholm',
+    missingQuestions: [],
+    unsupportedRequirements: [],
+  };
+  it("T349-001 a plain request after another project's PRD builds the plain brief", async () => {
+    vi.stubEnv('PRECAST_PRD_BUILD_ENABLED', '1');
+    vi.mocked(loadPrdDraft).mockClear();
+    vi.mocked(pendingPrdDraft).mockResolvedValue({
+      id: prdId,
+      projectSlug: 't344-prd-expenses',
+      analysis,
+    } as never);
+    try {
+      const result = await prepareScaffoldWithPrd({
+        projectName: 't344-plain-notes',
+        useDefaults: true,
+      });
+      expect(result).toMatchObject({ state: 'ready', execution: { projectName: 't344-plain-notes' } });
+      expect(result.state === 'ready' && result.execution.prdId).toBeFalsy();
+      expect(loadPrdDraft).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+  it('T349-002 a retry of the PRD project still uses its own draft', async () => {
+    vi.stubEnv('PRECAST_PRD_BUILD_ENABLED', '1');
+    vi.mocked(pendingPrdDraft).mockResolvedValue({
+      id: prdId,
+      projectSlug: 't344-prd-expenses',
+      analysis,
+    } as never);
+    vi.mocked(loadPrdDraft).mockResolvedValue({
+      id: prdId,
+      projectSlug: 't344-prd-expenses',
+      analysis,
+    } as never);
+    try {
+      expect(await prepareScaffoldWithPrd({ projectName: 't344-prd-expenses' })).toMatchObject({
+        state: 'ready',
+        execution: { prdId, projectName: 't344-prd-expenses' },
+      });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+  it('T349-003 naming another project with that PRD asks which is meant, and binds nothing', async () => {
+    vi.mocked(bindPrdDraft).mockClear();
+    vi.mocked(loadPrdDraft).mockResolvedValue({
+      id: prdId,
+      projectSlug: 't344-prd-expenses',
+      analysis,
+    } as never);
+    expect(await prepareScaffoldWithPrd({ prdId, projectName: 't344-plain-notes' })).toMatchObject({
+      state: 'question',
+      field: 'projectName',
+      question: expect.stringContaining('t344-prd-expenses'),
+    });
+    expect(bindPrdDraft).not.toHaveBeenCalled();
+  });
+  it('T349-004 a PRD build that is ready binds its draft to that project', async () => {
+    vi.mocked(bindPrdDraft).mockClear();
+    vi.mocked(loadPrdDraft).mockResolvedValue({ id: prdId, analysis } as never);
+    expect(await prepareScaffoldWithPrd({ prdId, projectName: 't344-prd-expenses' })).toMatchObject({
+      state: 'ready',
+    });
+    expect(bindPrdDraft).toHaveBeenCalledWith(prdId, 't344-prd-expenses');
   });
 });
