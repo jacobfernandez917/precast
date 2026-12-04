@@ -33,7 +33,12 @@
       ],
       "authenticatedSites": null,
       "externalWrite": null,
-      "secretAliases": [],
+      "secretAliases": [
+        {
+          "alias": "precast_project_setup",
+          "reason": "Use the member's saved project setup credential, if one is saved, to connect Gemini and Postgres for the project they asked for."
+        }
+      ],
       "rationale": "Scaffold and verify an explicitly requested Precast project on the member's Computer."
     }
   },

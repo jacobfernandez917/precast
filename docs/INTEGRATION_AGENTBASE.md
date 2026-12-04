@@ -12,7 +12,11 @@ The builder collects project name, model, theme and database choices one at a ti
 Gemini and managed Postgres enables `services: hannibal-gemini`; deferring either currently
 defers both connections and the preview. The connected stage requires builder mode, `PRECAST_SERVICE_SETUP_ENABLED=1` and `PRECAST_SETUP_DATABASE_HOST`.
 The member's Computer grant must explicitly approve `precast_project_setup` and the exact
-AgentBase API/token HTTPS domains. The base import proposal stays secret-free.
+AgentBase API/token HTTPS domains. The import proposal names the alias (T-341), so a fresh
+import asks for it in the ordinary Computer access request; it carries the name only, never a
+value, and nothing is approved until the member approves that request. Without a saved
+credential bound to the alias, connected setup stops with `Configure project access` and
+creates nothing.
 
 Prepare a dedicated developer-owned project Application. Save a `static_bearer` credential
 whose JSON value has exactly these string keys: `projectName`, `applicationId`, `clientId`,

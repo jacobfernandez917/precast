@@ -70,3 +70,21 @@ describe('emit-import-manifest defaultImport', () => {
     );
   });
 });
+
+// T-341: the Scaffold Builder's ordinary Computer request names its setup credential alias, so a
+// fresh import asks for it; the name only, never a value, and for no other agent.
+describe('WEB-048 agentbase.import.json asks for the setup credential by name', () => {
+  const computer = (manifest as { computer?: { agents: string[]; needs: Record<string, unknown> } })
+    .computer!;
+  it('requests exactly precast_project_setup, for the Scaffold Builder only', () => {
+    expect(computer.agents).toEqual(['scaffold-builder']);
+    expect(computer.needs.secretAliases).toEqual([
+      { alias: 'precast_project_setup', reason: expect.any(String) },
+    ]);
+  });
+  it('carries no value: only an alias and a reason, with no credential fields', () => {
+    const text = JSON.stringify(computer.needs.secretAliases);
+    for (const key of ['clientSecret', 'clientId', 'value', 'token', 'password', 'applicationId'])
+      expect(text).not.toContain(key);
+  });
+});
