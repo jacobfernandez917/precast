@@ -220,3 +220,83 @@ describe('AGT-050 setup preflight Computer authority', () => {
     },
   );
 });
+
+describe('AGT-057 the project folder claim and its conditional Trash', () => {
+  const claim = 'c'.repeat(64);
+  function client(execute: Record<string, unknown>) {
+    const sent: Array<{ path: string; body: Record<string, unknown> }> = [];
+    const fetcher = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      const path = String(url);
+      sent.push({ path, body: init?.body ? JSON.parse(String(init.body)) : {} });
+      if (path.endsWith('/actions'))
+        return Response.json({ action: { id: 'a1' }, decision: { verdict: 'allow' } });
+      if (path.endsWith('/execute')) return Response.json(execute);
+      return Response.json({});
+    });
+    return {
+      sent,
+      client: new AgentBaseComputerClient('scaffold-builder', 'https://agentbase.test', fetcher),
+    };
+  }
+
+  it('binds the claim to the proposed and executed folder and requires the Computer to confirm it', async () => {
+    const ok = client({
+      action: { state: 'SUCCEEDED' },
+      output: { path: 'Projects/demo', claimed: true },
+    });
+    expect(
+      await ok.client.claimProjectFolder('run', 'lease', 1, 'Projects/demo', claim, 'seed'),
+    ).toBe('claimed');
+    const args = { path: 'Projects/demo', directory: true, claim, profile: 'developer' };
+    expect(ok.sent[0]!.body).toMatchObject({
+      operation: 'file_create',
+      target: { path: 'Projects/demo', argumentDigest: argumentDigest(args) },
+    });
+    expect(ok.sent.at(-1)!.body).toMatchObject({ arguments: args });
+    // A Computer that dropped the claim would have made something else: not trusted.
+    const unconfirmed = client({
+      action: { state: 'SUCCEEDED' },
+      output: { path: 'Projects/demo' },
+    });
+    await expect(
+      unconfirmed.client.claimProjectFolder('run', 'lease', 1, 'Projects/demo', claim, 'seed'),
+    ).rejects.toThrow(/did not confirm/);
+    for (const [code, outcome] of [
+      ['file_exists', 'exists'],
+      ['claim_unsupported', 'unsupported'],
+    ] as const) {
+      const refused = client({ action: { state: 'FAILED', failureCode: code } });
+      expect(
+        await refused.client.claimProjectFolder('run', 'lease', 1, 'Projects/demo', claim, 'seed'),
+      ).toBe(outcome);
+    }
+  });
+
+  it('reports a Trash only the Computer confirmed for this claim, and otherwise why it kept the folder', async () => {
+    const ok = client({
+      action: { state: 'SUCCEEDED' },
+      output: { path: 'Projects/demo', trashId: 'mpx1-abcdef012345', claimed: true },
+    });
+    expect(
+      await ok.client.trashClaimedProject('run', 'lease', 1, 'Projects/demo', claim, 'seed'),
+    ).toEqual({ trashed: true, trashId: 'mpx1-abcdef012345' });
+    expect(ok.sent.at(-1)!.body).toMatchObject({
+      arguments: { path: 'Projects/demo', claim, profile: 'developer' },
+    });
+    const changed = client({ action: { state: 'FAILED', failureCode: 'claim_changed' } });
+    expect(
+      await changed.client.trashClaimedProject('run', 'lease', 1, 'Projects/demo', claim, 'seed'),
+    ).toEqual({ trashed: false, reason: 'claim_changed' });
+    const unconfirmed = client({ action: { state: 'SUCCEEDED' }, output: { trashId: 'x' } });
+    expect(
+      await unconfirmed.client.trashClaimedProject(
+        'run',
+        'lease',
+        1,
+        'Projects/demo',
+        claim,
+        'seed',
+      ),
+    ).toEqual({ trashed: false, reason: 'unconfirmed' });
+  });
+});

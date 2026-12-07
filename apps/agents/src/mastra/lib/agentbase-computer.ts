@@ -321,6 +321,128 @@ export class AgentBaseComputerClient {
       throw new Error('The PRD input was not saved successfully.');
   }
 
+  /**
+   * Creates the empty `Projects/<name>` for this attempt, recorded under `claim`, or refuses when
+   * anything is already there. `unsupported` is an older Computer image: the attempt continues as
+   * before, without a claim and without cleanup.
+   */
+  async claimProjectFolder(
+    runId: string,
+    leaseId: string,
+    controlEpoch: number,
+    projectPath: string,
+    claim: string,
+    seed: string,
+  ): Promise<'claimed' | 'exists' | 'unsupported'> {
+    const args = { path: projectPath, directory: true as const, claim, profile: PROFILE };
+    const outcome = await this.fileAction(runId, leaseId, controlEpoch, {
+      operation: 'file_create',
+      retryClass: 'idempotent_write',
+      key: stableKey(seed, 'project-claim'),
+      path: projectPath,
+      args,
+      description: 'Create this new project folder for this attempt only',
+    }).catch((error: unknown) => {
+      if (error instanceof ComputerApiError) return { ok: false as const, code: error.code };
+      throw error;
+    });
+    if (outcome.ok) {
+      if ((outcome.output as { claimed?: unknown } | null)?.claimed !== true)
+        throw new Error(
+          'The Computer did not confirm it created the project folder for this attempt.',
+        );
+      return 'claimed';
+    }
+    if (outcome.code === 'file_exists') return 'exists';
+    if (outcome.code === 'claim_unsupported') return 'unsupported';
+    throw new Error('The project folder could not be created.');
+  }
+
+  /**
+   * Moves this attempt's own project folder to Trash, only while the Computer can show this
+   * attempt created it and nobody changed it since. Anything else keeps the folder and says why.
+   */
+  async trashClaimedProject(
+    runId: string,
+    leaseId: string,
+    controlEpoch: number,
+    projectPath: string,
+    claim: string,
+    seed: string,
+  ): Promise<{ trashed: true; trashId: string } | { trashed: false; reason: string }> {
+    try {
+      const outcome = await this.fileAction(runId, leaseId, controlEpoch, {
+        operation: 'file_trash',
+        retryClass: 'idempotent_write',
+        key: stableKey(seed, 'project-claim-trash'),
+        path: projectPath,
+        args: { path: projectPath, claim, profile: PROFILE },
+        description: 'Move this attempt’s own unchanged project folder to Trash',
+      });
+      if (!outcome.ok) return { trashed: false, reason: outcome.code ?? 'refused' };
+      const output = outcome.output as { claimed?: unknown; trashId?: unknown } | null;
+      if (output?.claimed === true && typeof output.trashId === 'string')
+        return { trashed: true, trashId: output.trashId };
+      return { trashed: false, reason: 'unconfirmed' };
+    } catch (error) {
+      return {
+        trashed: false,
+        reason: error instanceof ComputerApiError ? error.code : 'unavailable',
+      };
+    }
+  }
+
+  /** One file action, proposed, committed and executed under the run's lease and control. */
+  private async fileAction(
+    runId: string,
+    leaseId: string,
+    controlEpoch: number,
+    spec: {
+      operation: 'file_create' | 'file_trash';
+      retryClass: 'idempotent_write';
+      key: string;
+      path: string;
+      args: Record<string, unknown>;
+      description: string;
+    },
+  ): Promise<{ ok: true; output: unknown } | { ok: false; code: string | null }> {
+    const { action, decision } = await this.request<{
+      action: ActionView;
+      decision: { verdict: string };
+    }>(`/computer-agent/runs/${runId}/actions`, {
+      method: 'POST',
+      body: JSON.stringify({
+        leaseId,
+        operation: spec.operation,
+        retryClass: spec.retryClass,
+        idempotencyKey: `precast:${spec.key}`,
+        target: {
+          path: spec.path,
+          argumentDigest: argumentDigest(spec.args),
+          actionDescription: spec.description,
+        },
+        provenance: { authorityFrom: 'member' },
+        controlEpoch,
+      }),
+    });
+    if (decision.verdict !== 'allow') return { ok: false, code: 'approval_required' };
+    await this.request(`/computer-agent/runs/${runId}/actions/${action.id}/commit`, {
+      method: 'POST',
+      body: JSON.stringify({
+        leaseId,
+        controlEpoch,
+        stateHash: argumentDigest({ runId, actionId: action.id, path: spec.path }),
+      }),
+    });
+    const result = await this.request<{ action: ActionView; output?: unknown }>(
+      `/computer-agent/runs/${runId}/actions/${action.id}/execute`,
+      { method: 'POST', body: JSON.stringify({ leaseId, arguments: spec.args }) },
+    );
+    return result.action.state === 'SUCCEEDED'
+      ? { ok: true, output: result.output ?? null }
+      : { ok: false, code: result.action.failureCode ?? null };
+  }
+
   async projectPreview(
     runId: string,
     stage: 'authorize' | 'handoff',

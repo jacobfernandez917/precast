@@ -122,15 +122,25 @@ not that the directory is known to exist or be unchanged. Once the service comma
 step deterministically fails. Other attempts report `not_requested` for service setup only.
 Raw process/provider error text does not enter this result or its completion summary.
 
-The current Precast Computer client has no conditional directory rollback contract, exclusive
-creation receipt or tree revision. Public platform source was not obtained, so this is not a
-claim that no such capability exists anywhere in AgentBase/Raya. No rollback is attempted here.
-An ordinary clone reply cannot prove exclusive creation: Git can clone into an already-existing
-empty directory, replies can be replayed/lost, and another writer can change files afterward.
-Deterministic failure, success markers, a local manifest, or a separate stat/hash check do not
-make a later delete safe. Existing, empty, user-modified and uncertain directories all remain
-preserved; PRD drafts remain unsettled on project-step failure. No external UI/prompt,
-credential/binding change, database cleanup or service compensation is introduced.
+**Own-folder Trash (AgentBase OD-414).** Before cloning, the attempt asks the Computer to create
+`Projects/<name>` empty for it, under a claim derived from the attempt (`file_create` with
+`directory: true` and `claim`). The Computer refuses when anything is already there, so the
+attempt never clones into or cleans up a folder that existed before it: it stops with
+`rollbackReason: project_folder_exists` and nothing touched. When a later step up to and including
+the build fails, the attempt asks the Computer to move that folder to Trash with the same claim
+(`file_trash` with `claim`). The Computer does so only while the folder is the one it created
+(same inode), the member has not changed anything in it through their files, and nobody took over
+the Computer since (a takeover makes the attempt's control stale). The result is then
+`filesystem: moved_to_trash`, `rollback: moved_to_trash`, a `trashId`, and `nextAction: Restore
+from Trash to review`; the member restores it from Trash. Otherwise the folder is kept with
+`rollback: kept` and the reason (`folder_changed`, `ownership_unproven`, `cleanup_unavailable`).
+A project that was built before the failure (preview, completion) is kept (`project_built`).
+Precast counts a claim or a Trash only when the Computer answers `claimed: true`.
+
+On a Computer image without claims (the daemon does not name the `claim` feature), the attempt
+continues exactly as before: no claim, no cleanup, `rollbackReason:
+conditional_rollback_unavailable`. Trash is reversible; nothing is deleted. Database objects and
+service setup are never cleaned up: `serviceEffects: review_required` still asks for review.
 
 If the platform lacks the needed conditional operation, the smallest safe extension is:
 

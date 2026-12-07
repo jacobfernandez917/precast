@@ -27,6 +27,8 @@ const calls = vi.hoisted(() => ({
   pendingPrdDraft: vi.fn(),
   settlePrdDraft: vi.fn(),
   bindPrdDraft: vi.fn(),
+  claimFolder: vi.fn(),
+  trashClaimed: vi.fn(),
 }));
 vi.mock('../lib/agentbase-computer', () => ({
   AgentBaseComputerClient: class {
@@ -67,6 +69,8 @@ vi.mock('../lib/agentbase-computer', () => ({
     complete = calls.complete;
     projectPreview = calls.projectPreview;
     writeProjectInput = calls.writeProjectInput;
+    claimProjectFolder = calls.claimFolder;
+    trashClaimedProject = calls.trashClaimed;
   },
 }));
 vi.mock('../lib/request-context', () => ({
@@ -98,6 +102,9 @@ beforeEach(() => {
   calls.pendingPrdDraft.mockResolvedValue(undefined);
   calls.settlePrdDraft.mockResolvedValue(undefined);
   calls.createRun.mockResolvedValue({ run: { id: 'run' }, lease: { id: 'lease' } });
+  // An older Computer image by default: no claim, so no cleanup (the AGT-051 cases).
+  calls.claimFolder.mockResolvedValue('unsupported');
+  calls.trashClaimed.mockResolvedValue({ trashed: false, reason: 'unexpected' });
   calls.verify.mockResolvedValue({
     projectName: input.projectName,
     applicationId: '00000000-0000-4000-8000-000000000001',
@@ -637,5 +644,108 @@ describe('AGT-051 failed attempts preserve unproven project contents', () => {
     expect(calls.settlePrdDraft).not.toHaveBeenCalled();
     expect(JSON.stringify(result)).not.toContain('SYNTHETIC_PRIVATE_DETAIL');
     expect(JSON.stringify(calls.complete.mock.calls)).not.toContain('SYNTHETIC_PRIVATE_DETAIL');
+  });
+});
+
+describe('AGT-056 a failed attempt trashes only its own unchanged folder', () => {
+  const deferred = { ...input, services: 'deferred' as const };
+
+  it('claims the folder before cloning, and trashes it after a deterministic failure', async () => {
+    calls.claimFolder.mockResolvedValue('claimed');
+    calls.trashClaimed.mockResolvedValue({ trashed: true, trashId: 'mpx1-abcdef012345' });
+    calls.onCommand.mockImplementation((command: { id: string }) => {
+      if (command.id === 'bootstrap') throw new Error('deterministic exit 2');
+    });
+    const result = await scaffoldProject(deferred);
+    expect(scaffoldProjectOutput.safeParse(result).success).toBe(true);
+    expect(result).toMatchObject({
+      state: 'recovery_required',
+      failedStage: 'bootstrap',
+      filesystem: 'moved_to_trash',
+      creationOwnership: 'proven',
+      rollback: 'moved_to_trash',
+      rollbackReason: 'own_unchanged_folder',
+      trashId: 'mpx1-abcdef012345',
+      nextAction: 'Restore from Trash to review',
+    });
+    const [, , , path, claim] = calls.claimFolder.mock.calls[0]!;
+    expect(path).toBe(`Projects/${input.projectName}`);
+    expect(claim).toMatch(/^[0-9a-f]{64}$/);
+    // The trash names the same folder and the same claim, under the same control.
+    expect(calls.trashClaimed).toHaveBeenCalledWith(
+      'run',
+      'lease',
+      1,
+      path,
+      claim,
+      expect.any(String),
+    );
+    expect(calls.commands.map((c) => c.id)).toEqual(['clone', 'bootstrap']);
+    expect(calls.complete).toHaveBeenCalledWith(
+      'run',
+      'lease',
+      'failed',
+      expect.stringContaining('moved to Trash'),
+    );
+  });
+
+  it('never touches a folder that already existed: nothing is cloned and nothing is trashed', async () => {
+    calls.claimFolder.mockResolvedValue('exists');
+    const result = await scaffoldProject(deferred);
+    expect(result).toMatchObject({
+      state: 'recovery_required',
+      failedStage: 'claim',
+      filesystem: 'not_touched',
+      creationOwnership: 'unproven',
+      rollback: 'not_attempted',
+      rollbackReason: 'project_folder_exists',
+      nextAction: 'Choose another project name',
+    });
+    expect(calls.commands).toHaveLength(0);
+    expect(calls.trashClaimed).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['claim_changed', 'folder_changed'],
+    ['stale_control_epoch', 'folder_changed'],
+    ['claim_unproven', 'ownership_unproven'],
+    ['unavailable', 'cleanup_unavailable'],
+  ])('keeps the folder and reports why when the Computer refuses with %s', async (code, reason) => {
+    calls.claimFolder.mockResolvedValue('claimed');
+    calls.trashClaimed.mockResolvedValue({ trashed: false, reason: code });
+    calls.onCommand.mockImplementation((command: { id: string }) => {
+      if (command.id === 'verify') throw new Error('deterministic verification failure');
+    });
+    const result = await scaffoldProject(deferred);
+    expect(scaffoldProjectOutput.safeParse(result).success).toBe(true);
+    expect(result).toMatchObject({
+      filesystem: 'preserved_uninspected',
+      rollback: 'kept',
+      rollbackReason: reason,
+      nextAction: 'Review preserved project',
+    });
+    expect(result).not.toHaveProperty('trashId');
+  });
+
+  it('keeps a built project when only completion fails, and never claims on an older image', async () => {
+    calls.claimFolder.mockResolvedValue('claimed');
+    calls.complete.mockRejectedValueOnce(new Error('completion reply lost'));
+    const built = await scaffoldProject(deferred);
+    expect(built).toMatchObject({
+      failedStage: 'complete',
+      rollback: 'kept',
+      rollbackReason: 'project_built',
+    });
+    expect(calls.trashClaimed).not.toHaveBeenCalled();
+    calls.claimFolder.mockResolvedValue('unsupported');
+    calls.onCommand.mockImplementation((command: { id: string }) => {
+      if (command.id === 'bootstrap') throw new Error('deterministic exit 2');
+    });
+    const old = await scaffoldProject(deferred);
+    expect(old).toMatchObject({
+      rollback: 'not_attempted',
+      rollbackReason: 'conditional_rollback_unavailable',
+    });
+    expect(calls.trashClaimed).not.toHaveBeenCalled();
   });
 });

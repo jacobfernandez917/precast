@@ -17,7 +17,7 @@ import {
   settlePrdDraft,
 } from '../lib/prd-drafts';
 import { resolveDatabaseSetupMode } from '../lib/database-setup-mode';
-import { preserveScaffold, scaffoldRecovery } from '../lib/scaffold-recovery';
+import { preserveScaffold, scaffoldRecovery, type ScaffoldCleanup } from '../lib/scaffold-recovery';
 import {
   configureProjectAccess,
   projectAccessRequired,
@@ -29,6 +29,21 @@ export const SCAFFOLD_BUILDER_AGENT_ID = 'scaffold-builder';
 const TEMPLATE_REPOSITORY =
   process.env.PRECAST_TEMPLATE_REPOSITORY?.trim() ||
   'https://github.com/jacobfernandez917/precast.git';
+
+/**
+ * The stages a failure may leave this attempt's own folder to Trash after: the project was never
+ * built. After the build, or when the folder was not claimed, it is kept.
+ */
+const CLEANABLE_STAGES = new Set([
+  'clone',
+  'bootstrap',
+  'product-input',
+  'product',
+  'services',
+  'service-verification',
+  'verify',
+  'build',
+]);
 
 export const scaffoldProjectInput = z.object({
   projectName: z
@@ -277,10 +292,14 @@ export async function scaffoldProject(
   let failedStage: z.infer<typeof scaffoldRecovery>['failedStage'] = 'admission';
   let projectWriteAttempted = false;
   let serviceSetupAttempted = false;
+  let controlEpoch = 0;
+  let claimed = false;
+  // Names this attempt to the Computer, which trashes only the folder this claim created.
+  const claim = createHash('sha256').update(`${seed}\u0000project-claim`).digest('hex');
   try {
     await client.waitUntilRunning(run.id);
     failedStage = 'control';
-    const controlEpoch = await client.takeControl(run.id, lease.id);
+    controlEpoch = await client.takeControl(run.id, lease.id);
     if (parsed.services !== 'deferred') {
       let status: z.infer<typeof projectAccessRequired>['code'] | 'ready';
       try {
@@ -309,6 +328,24 @@ export async function scaffoldProject(
         return blocked;
       }
     }
+    failedStage = 'claim';
+    projectWriteAttempted = true;
+    const folder = await client.claimProjectFolder(
+      run.id,
+      lease.id,
+      controlEpoch,
+      projectPath,
+      claim,
+      seed,
+    );
+    if (folder === 'exists') {
+      const existing = preserveScaffold(parsed.projectName, 'claim', false, false, {
+        kind: 'exists',
+      });
+      await client.complete(run.id, lease.id, 'failed', existing.message).catch(() => undefined);
+      return existing;
+    }
+    claimed = folder === 'claimed';
     for (const command of commands) {
       if (command.id === 'product' && draft) {
         failedStage = 'product-input';
@@ -423,11 +460,27 @@ export async function scaffoldProject(
       await settlePrdDraft(draft.id, 'complete');
     }
   } catch {
+    let cleanup: ScaffoldCleanup = { kind: 'unclaimed' };
+    if (claimed && !CLEANABLE_STAGES.has(failedStage)) cleanup = { kind: 'built' };
+    else if (claimed) {
+      const trashed = await client.trashClaimedProject(
+        run.id,
+        lease.id,
+        controlEpoch,
+        projectPath,
+        claim,
+        seed,
+      );
+      cleanup = trashed.trashed
+        ? { kind: 'trashed', trashId: trashed.trashId }
+        : { kind: 'kept', reason: trashed.reason };
+    }
     const recovery = preserveScaffold(
       parsed.projectName,
       failedStage,
       projectWriteAttempted,
       serviceSetupAttempted,
+      cleanup,
     );
     await client.complete(run.id, lease.id, 'failed', recovery.message).catch(() => undefined);
     return recovery;
