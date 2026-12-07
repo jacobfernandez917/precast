@@ -29,6 +29,8 @@ const calls = vi.hoisted(() => ({
   bindPrdDraft: vi.fn(),
   claimFolder: vi.fn(),
   trashClaimed: vi.fn(),
+  previewCheck: vi.fn(),
+  previewBuildLine: { value: 'PRECAST_PREVIEW_BUILD:' + 'b'.repeat(32) },
 }));
 vi.mock('../lib/agentbase-computer', () => ({
   AgentBaseComputerClient: class {
@@ -61,7 +63,9 @@ vi.mock('../lib/agentbase-computer', () => ({
                   url: 'https://abcdefghijklmnopqrstuvwxyz.srv.us',
                   expiresAt: '2026-11-14T00:00:00.000Z',
                   signInRequired: true,
-                })
+                }) +
+                '\n' +
+                calls.previewBuildLine.value
               : '',
         stderr: '',
       };
@@ -75,6 +79,10 @@ vi.mock('../lib/agentbase-computer', () => ({
 }));
 vi.mock('../lib/request-context', () => ({
   currentAgentBaseProof: () => ({ rayaUserDelegation: 'delegation', agentbaseChain: 'chain' }),
+}));
+vi.mock('../lib/preview-check', async (original) => ({
+  ...(await original<typeof import('../lib/preview-check')>()),
+  checkPublicPreview: calls.previewCheck,
 }));
 vi.mock('../lib/service-verification', () => ({
   createServiceVerifier: () => ({ publicKey: 'public-key', verify: calls.verify }),
@@ -105,6 +113,7 @@ beforeEach(() => {
   // An older Computer image by default: no claim, so no cleanup (the AGT-051 cases).
   calls.claimFolder.mockResolvedValue('unsupported');
   calls.trashClaimed.mockResolvedValue({ trashed: false, reason: 'unexpected' });
+  calls.previewCheck.mockResolvedValue(undefined);
   calls.verify.mockResolvedValue({
     projectName: input.projectName,
     applicationId: '00000000-0000-4000-8000-000000000001',
@@ -151,9 +160,9 @@ describe('AGT-039 PRD Computer orchestration', () => {
   it("T349-011 another project's pending PRD does not hold up a plain scaffold", async () => {
     vi.stubEnv('PRECAST_PRD_BUILD_ENABLED', '1');
     calls.pendingPrdDraft.mockResolvedValue({ id: prdId, projectSlug: 't344-prd-expenses' });
-    await expect(scaffoldProject({ ...input, projectName: 't344-plain-notes' })).rejects.not.toThrow(
-      /pending PRD/,
-    );
+    await expect(
+      scaffoldProject({ ...input, projectName: 't344-plain-notes' }),
+    ).rejects.not.toThrow(/pending PRD/);
     calls.pendingPrdDraft.mockResolvedValue({ id: prdId, projectSlug: 't344-plain-notes' });
     await expect(scaffoldProject({ ...input, projectName: 't344-plain-notes' })).rejects.toThrow(
       /pending PRD/,
@@ -340,6 +349,65 @@ describe('AGT-035 automatic public preview', () => {
     expect(result.preview?.url).toBe('https://abcdefghijklmnopqrstuvwxyz.srv.us');
     expect(result.steps.at(-1)?.stdout).not.toContain('PRECAST_PROJECT_PREVIEW:');
     expect(calls.complete).not.toHaveBeenCalled();
+  });
+  describe('T351 the public link is checked from outside before it is handed over', () => {
+    const connected = () => {
+      vi.stubEnv('PRECAST_AGENT_MODE', 'scaffold-builder');
+      vi.stubEnv('PRECAST_SERVICE_SETUP_ENABLED', '1');
+      vi.stubEnv('PRECAST_PROJECT_PREVIEW_ENABLED', '1');
+      calls.projectPreview.mockImplementation(async (_run, stage) =>
+        stage === 'authorize'
+          ? {
+              provider: 'srv.us',
+              projectPath: 'Projects/connected-project',
+              applicationId: '00000000-0000-4000-8000-000000000001',
+              expiresAt: '2026-11-14T00:00:00.000Z',
+            }
+          : {
+              provider: 'srv.us',
+              url: 'https://abcdefghijklmnopqrstuvwxyz.srv.us',
+              expiresAt: '2026-11-14T00:00:00.000Z',
+              signInRequired: true,
+            },
+      );
+    };
+    afterEach(() => {
+      calls.previewBuildLine.value = 'PRECAST_PREVIEW_BUILD:' + 'b'.repeat(32);
+    });
+    it('T351-010 checks the reported link for the build the script started, then hands it over', async () => {
+      connected();
+      const result = await scaffoldProject({ ...input, preview: 'srv.us' });
+      expect(calls.previewCheck).toHaveBeenCalledWith(
+        'https://abcdefghijklmnopqrstuvwxyz.srv.us',
+        'b'.repeat(32),
+      );
+      expect(calls.previewCheck.mock.invocationCallOrder[0]).toBeLessThan(
+        calls.projectPreview.mock.invocationCallOrder[1]!,
+      );
+      expect(result.state).toBe('succeeded');
+    });
+    it('T351-011 a link that does not reach this app is not handed over or reported', async () => {
+      connected();
+      calls.claimFolder.mockResolvedValue('claimed');
+      calls.previewCheck.mockRejectedValue(new Error('preview_build_mismatch'));
+      const result = await scaffoldProject({ ...input, preview: 'srv.us' });
+      expect(result).toMatchObject({
+        state: 'recovery_required',
+        failedStage: 'preview-check',
+        rollbackReason: 'project_built',
+      });
+      expect(calls.projectPreview.mock.calls.map((c) => c[1])).toEqual(['authorize']);
+      expect(calls.trashClaimed).not.toHaveBeenCalled();
+      expect(JSON.stringify(result)).not.toContain('srv.us');
+    });
+    it('T351-012 a template that reports no build id is never treated as checked', async () => {
+      connected();
+      calls.previewBuildLine.value = '';
+      const result = await scaffoldProject({ ...input, preview: 'srv.us' });
+      expect(result).toMatchObject({ state: 'recovery_required', failedStage: 'preview-check' });
+      expect(calls.previewCheck).not.toHaveBeenCalled();
+      expect(calls.projectPreview.mock.calls.map((c) => c[1])).toEqual(['authorize']);
+    });
   });
   it('does not start the app or return a URL after an approval refusal', async () => {
     vi.stubEnv('PRECAST_AGENT_MODE', 'scaffold-builder');

@@ -1,4 +1,12 @@
-import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, rmSync, statSync } from 'node:fs';
+import {
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+  symlinkSync,
+  rmSync,
+  statSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -173,5 +181,30 @@ describe('TOOL-020 existing database public preview', () => {
     );
     expect(client.query.mock.calls.every(([sql]) => sql.startsWith('SELECT'))).toBe(true);
     expect(client.end).toHaveBeenCalledOnce();
+  });
+});
+
+describe('T351-020 the app names the preview start it belongs to', () => {
+  afterEach(() => vi.unstubAllEnvs());
+  it('reports a well-formed preview build id on /api/health, and nothing otherwise', async () => {
+    vi.doMock('../app/lib/auth', () => ({ signInStatus: () => 'ready' }));
+    const { GET } = await import('../app/api/health/route');
+    vi.stubEnv('PRECAST_PREVIEW_BUILD', 'e'.repeat(32));
+    expect((await GET().json()).preview).toBe('e'.repeat(32));
+    for (const value of ['', 'short', 'E'.repeat(32), `${'e'.repeat(32)}x`]) {
+      vi.stubEnv('PRECAST_PREVIEW_BUILD', value);
+      expect(await GET().json()).not.toHaveProperty('preview');
+    }
+  });
+  it('a start prints its build id on its own line, after the unchanged report line', () => {
+    const script = readFileSync(
+      join(__dirname, '../../../scripts/start-project-preview.mjs'),
+      'utf8',
+    );
+    const report = script.indexOf('process.stdout.write(PREVIEW_PREFIX');
+    const build = script.indexOf('process.stdout.write(BUILD_PREFIX + build');
+    expect(report).toBeGreaterThan(0);
+    expect(build).toBeGreaterThan(report);
+    expect(script).toContain("requireValue(body.preview === build, 'preview_build_mismatch')");
   });
 });

@@ -9,6 +9,7 @@ import {
 import { currentAgentBaseProof } from '../lib/request-context';
 import { resolveAgentMode } from '../lib/agent-mode';
 import { createServiceVerifier } from '../lib/service-verification';
+import { checkPublicPreview, previewBuild } from '../lib/preview-check';
 import {
   bindPrdDraft,
   draftProject,
@@ -441,6 +442,9 @@ export async function scaffoldProject(
         })
         .strict()
         .parse(JSON.parse(line?.slice('PRECAST_PROJECT_PREVIEW:'.length) ?? '{}'));
+      // T-351: never hand over a link that has not been seen reaching this app from outside.
+      failedStage = 'preview-check';
+      await checkPublicPreview(report.url, previewBuild(result.stdout));
       failedStage = 'preview-handoff';
       const ready = await client.projectPreview(run.id, 'handoff', { ...binding, url: report.url });
       preview = scaffoldProjectSuccess.shape.preview.unwrap().parse(ready);
@@ -448,7 +452,8 @@ export async function scaffoldProject(
         throw new Error('The handed-over preview changed its URL or approval window.');
       steps.push({
         ...result,
-        stdout: 'The connected app is running with a verified public sign-in URL.',
+        stdout:
+          "The connected app is running with a verified public sign-in URL: the link was checked from outside and reached this project's app, with sign-in ready.",
         stderr: '',
       });
     } else {

@@ -47,6 +47,9 @@ defaults (approved Gemini, Stockholm and managed Postgres); there is no required
 Connected builds automatically start the app on the Raya Computer and return its verified
 srv.us URL and expiry. You do not need to ask for a tunnel or choose a provider. The builder
 and API preview flags and saved project approvals must already be enabled by the operator.
+Before it returns the URL, the builder opens the link itself and checks that it reaches this
+project's app with sign-in ready. A link that does not is reported as a failed preview, never
+as a working one.
 When the saved project credential names the exact Raya HTTPS origin, that build can also appear
 inside Raya's toggleable Preview pane. The production web build reads that sealed project
 environment before generating its response headers. Builds without that credential remain non-embeddable;

@@ -10,6 +10,7 @@ import {
   openSync,
   closeSync,
 } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import { basename, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
@@ -18,6 +19,9 @@ import { portsFrom } from './poc.mjs';
 
 export const PREVIEW_ALIAS = 'precast_project_preview';
 export const PREVIEW_PREFIX = 'PRECAST_PROJECT_PREVIEW:';
+/** A separate line, so a builder that predates it still reads the unchanged report line. */
+export const BUILD_PREFIX = 'PRECAST_PREVIEW_BUILD:';
+export const newPreviewBuild = () => randomBytes(16).toString('hex');
 export const PUBLIC_URL = /^https:\/\/[a-z2-7]{26}\.srv\.us$/;
 class PreviewError extends Error {}
 const requireValue = (ok, stage) => {
@@ -160,8 +164,10 @@ export async function startProjectPreview({
   projectName,
   expiresAt,
   rawApproval,
+  build = newPreviewBuild(),
   wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 }) {
+  requireValue(/^[a-f0-9]{32}$/.test(build), 'preview_build_invalid');
   const approval = parsePreviewApproval(rawApproval, projectName, expiresAt);
   requireValue(
     basename(root) === projectName &&
@@ -271,6 +277,7 @@ export async function startProjectPreview({
       PRECAST_AGENT_MODE: 'project',
       PRECAST_LOCAL_AGENTS: '1',
       BETTER_AUTH_URL: tunnelState.url,
+      PRECAST_PREVIEW_BUILD: build,
       ...(!reuse
         ? { NODE_EXTRA_CA_CERTS: join(root, 'scripts/certs/rds-global-bundle.pem') }
         : caPath
@@ -300,6 +307,7 @@ export async function startProjectPreview({
       health.ok && body.status === 'ok' && body.signIn === 'ready',
       'preview_sign_in_not_ready',
     );
+    requireValue(body.preview === build, 'preview_build_mismatch');
     started = true;
     return {
       projectName,
@@ -342,13 +350,16 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     );
     const fd = process.env[`RAYA_SECRET_FD_${PREVIEW_ALIAS.toUpperCase()}`];
     requireValue(/^[3-6]$/.test(fd ?? ''), 'preview_approval_not_granted');
+    const build = newPreviewBuild();
     const result = await startProjectPreview({
       root: process.cwd(),
       projectName: args['project-name'],
       expiresAt: args['expires-at'],
       rawApproval: readFileSync(Number(fd), 'utf8'),
+      build,
     });
     process.stdout.write(PREVIEW_PREFIX + JSON.stringify(result) + '\n');
+    process.stdout.write(BUILD_PREFIX + build + '\n');
   } catch (error) {
     process.stderr.write(
       `Project preview did not finish${error instanceof PreviewError ? ` (${error.message})` : ''}. Check the saved project approval and retained private preview logs. No working URL is being claimed.\n`,

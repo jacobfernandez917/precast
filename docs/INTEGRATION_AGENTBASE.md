@@ -35,7 +35,10 @@ Service setup alone keeps Computer egress HTTPS-only. Connected scaffolds then a
 start the app with srv.us, subject to `PRECAST_PROJECT_PREVIEW_ENABLED=1`, the API preview gate
 and the separate saved `precast_project_preview` approval for this project and owner. It binds
 the exact relay, database endpoint and expiry. The user is never asked to select a tunnel.
-Missing approval is a blocker, not a reason to fabricate a link. Explicit private builds may
+Missing approval is a blocker, not a reason to fabricate a link. Each start gets a random build
+id (`PRECAST_PREVIEW_BUILD`), which the app reports on `/api/health`; the hosted builder fetches
+`<url>/api/health` from outside and hands the link over only when that id comes back with sign-in
+ready (stage `preview-check`). The hosted builder therefore needs outbound HTTPS to `*.srv.us`. Explicit private builds may
 set `preview: off`; deferred builds do not start an app or request preview secrets.
 
 ### Setup preflight and platform handoff

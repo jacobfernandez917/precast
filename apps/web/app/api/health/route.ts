@@ -9,6 +9,7 @@ export const dynamic = 'force-dynamic';
 export function GET(): NextResponse<HealthStatus> {
   log.debug('GET /api/health');
   const signIn = signInStatus();
+  const preview = process.env.PRECAST_PREVIEW_BUILD;
   return NextResponse.json<HealthStatus>({
     // Sign-in is required before chat, so without it the app cannot be used.
     status: signIn === 'ready' || signIn === 'starting' ? 'ok' : 'degraded',
@@ -17,5 +18,6 @@ export function GET(): NextResponse<HealthStatus> {
     timestamp: new Date().toISOString(),
     services: {},
     signIn,
+    ...(preview && /^[a-f0-9]{32}$/.test(preview) ? { preview } : {}),
   });
 }
