@@ -23,7 +23,7 @@ describe('PRECAST_AGENT_MODE', () => {
     expect(builder.getServer()?.timeout).toBe(15 * 60_000);
   });
 
-  it('limits Computer and network access to the builder and its two public dependency hosts', () => {
+  it('limits Computer and network access to the builder, its two public dependency hosts and its one setup secret', () => {
     const manifest = JSON.parse(
       readFileSync(new URL('../../../../../agentbase.import.json', import.meta.url), 'utf8'),
     );
@@ -33,6 +33,9 @@ describe('PRECAST_AGENT_MODE', () => {
       'registry.npmjs.org',
     ]);
     expect(manifest.computer.needs.authenticatedSites).toBeNull();
-    expect(manifest.computer.needs.secretAliases).toEqual([]);
+    // T-341: the only secret is the member's own project setup credential, asked for by name.
+    expect(
+      manifest.computer.needs.secretAliases.map((item: { alias: string }) => item.alias),
+    ).toEqual(['precast_project_setup']);
   });
 });

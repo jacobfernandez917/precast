@@ -67,6 +67,10 @@ restrictions; separate full agent tests reported four listener-related failures,
 and 16 skipped. Shared/a2ui suites passed (38/34). No live credential, provider, database or
 platform acceptance test was run. Synthetic VM/program success does not prove policy acceptance.
 
+Card 389 (2026-12-07): `pnpm test` on develop had one agent failure, a stale `agent-mode.spec.ts`
+expectation of no secret aliases after T-341. It now pins exactly `precast_project_setup`; agents
+329/329, web 505 passed with 1 skip, typecheck clean.
+
 The web baseline also covers Tiptap-to-Markdown serialization, keyboard send/newline behavior,
 semantic GFM rendering, safe external links and inert raw HTML in autonomous browser tests.
 

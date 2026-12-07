@@ -38,6 +38,9 @@ composer serializes rich editor state to Markdown text before A2A, with no raw e
 boundary. The baseline browser suite covers formatting, multiline input, safe links, tables and
 inert raw HTML.
 
+The agent-mode guard allows exactly the T-341 `precast_project_setup` secret alias, so the agent
+suite on develop is green again (card 389).
+
 Use this document for the derived project's own continuity. Maintainer session notes, operational identifiers and internal validation reports belong in the separate maintainer workspace and require explicit approval before publication.
 
 ## 2. Next task (overwrite on each handoff)
