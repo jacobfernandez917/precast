@@ -9,8 +9,11 @@
     "build": "dotenv -v MASTRA_TELEMETRY_DISABLED=1 -- mastra build && pnpm run build:telemetry",
     "build:telemetry": "esbuild src/mastra/telemetry/preload.ts --bundle --platform=node --format=esm --target=node24 --packages=external --log-level=warning --outfile=.mastra/output/telemetry.mjs",
     "start": "dotenv -v MASTRA_TELEMETRY_DISABLED=1 -e ../../.env -- mastra start",
-    "test": "vitest run",
+    "test": "vitest run --exclude \"src/evals/**\"",
     "test:watch": "vitest",
+    "test:mutation": "stryker run",
+    "evals": "dotenv -e ../../.env -- vitest run src/evals",
+    "evals:record": "dotenv -e ../../.env -v PRECAST_EVAL_MODE=record -- vitest run src/evals",
     "lint": "eslint src",
     "typecheck": "tsc --noEmit",
     "clean": "rm -rf .mastra dist"
@@ -42,6 +45,8 @@
   },
   "devDependencies": {
     "@mastra/deployer": "^1.78.0",
+    "@stryker-mutator/core": "^10.1.1",
+    "@stryker-mutator/vitest-runner": "^10.1.1",
     "@types/node": "^24.0.0",
     "@types/pg": "^8.15.6",
     "esbuild": "^0.28.1",

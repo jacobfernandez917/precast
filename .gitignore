@@ -42,3 +42,7 @@ docs/.progress-journal.jsonl
 
 # Maintainer execution reports are kept outside the distributed template.
 docs/validation/
+
+# Mutation testing (`pnpm test:mutation`): working copies and the HTML report.
+**/.stryker-tmp/
+**/reports/mutation/

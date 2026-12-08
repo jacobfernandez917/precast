@@ -111,29 +111,30 @@ servers, no hand-rolled REST APIs; agents reach external services as tools).
 and the Studio playground at the root, on `MASTRA_PORT` (default 45000). Source
 lives in `src/mastra/` (`index.ts` instance, `agents/`, `tools/`). ESM, no decorators.
 
-| Dependency                                              | Version        | Purpose                                                                                                                                                                              |
-| ------------------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| @mastra/core                                            | ^1.78          | Agent, tools, Mastra instance                                                                                                                                                        |
-| @mastra/pg                                              | ^1.31          | Durable Mastra store (Postgres)                                                                                                                                                      |
-| @mastra/memory                                          | ^1.38          | Conversation + working memory for agents                                                                                                                                             |
-| @mastra/mcp                                             | ^2.4           | MCP client for AgentBase-subscribed servers. 2.x serves only the 2026-07-28 MCP revision as a server; as a client it probes `server/discover` and falls back to the legacy handshake |
-| @mastra/loggers                                         | ^1.3           | PinoLogger for structured logs                                                                                                                                                       |
-| @a2a-js/sdk                                             | ^0.3           | Official A2A types (agent card `securitySchemes`)                                                                                                                                    |
-| @ai-sdk/openai-compatible                               | 3.0.63         | AgentBase LLM gateway client (see below); pinned to the provider `@mastra/core` ships                                                                                                |
-| @ai-sdk/provider                                        | 4.0.22         | `LanguageModelV4` type for the gateway client; the same version `@mastra/core` ships                                                                                                 |
-| mastra                                                  | ^1.34          | CLI: `mastra dev` / `mastra build`, run with `MASTRA_TELEMETRY_DISABLED=1` (usage analytics off; the runtime image sets it too)                                                      |
-| @precast/a2ui                                           | workspace      | `show_card` tool + A2UI middleware (see §4)                                                                                                                                          |
-| hono (dev)                                              | 4.13.3         | Pinned to the version Mastra serves on, so the A2UI middleware test (AGT-014) exercises the same request-body caching as production                                                  |
-| @mastra/deployer (dev)                                  | ^1.78          | `createHonoServer` for AGT-016, which runs A2UI through Mastra's own A2A server                                                                                                      |
-| @opentelemetry/sdk-node                                 | ^0.221         | Telemetry SDK: providers, batch processors, the 30 s metric reader. See INTEGRATION_AGENTBASE §7.13                                                                                  |
-| @opentelemetry/exporter-{trace,metrics,logs}-otlp-proto | ^0.221         | OTLP over `http/protobuf`, what AgentBase injects                                                                                                                                    |
-| @opentelemetry/exporter-{trace,metrics,logs}-otlp-http  | ^0.221         | OTLP over `http/json`, when `OTEL_EXPORTER_OTLP_PROTOCOL` asks for it                                                                                                                |
-| @opentelemetry/instrumentation-http / -undici           | ^0.221 / ^0.31 | W3C `traceparent` in on inbound requests and out on `fetch` egress                                                                                                                   |
-| @opentelemetry/api / api-logs                           | ^1.9 / ^0.221  | Tracer, meter and logger APIs                                                                                                                                                        |
-| esbuild (dev)                                           | ^0.28          | Builds `telemetry.mjs`, the `--import` preload the image and `pnpm poc` start first, next to the Mastra bundle                                                                       |
-| zod                                                     | ^3             | Tool input/output schemas + env validation                                                                                                                                           |
-| @types/pg (dev)                                         | ^8             | Types for the `pg` driver that provisions the agent-memory schema                                                                                                                    |
-| vitest (dev)                                            | ^2             | Unit and integration specs alongside source (`pnpm test`)                                                                                                                            |
+| Dependency                                                   | Version        | Purpose                                                                                                                                                                              |
+| ------------------------------------------------------------ | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| @mastra/core                                                 | ^1.78          | Agent, tools, Mastra instance                                                                                                                                                        |
+| @mastra/pg                                                   | ^1.31          | Durable Mastra store (Postgres)                                                                                                                                                      |
+| @mastra/memory                                               | ^1.38          | Conversation + working memory for agents                                                                                                                                             |
+| @mastra/mcp                                                  | ^2.4           | MCP client for AgentBase-subscribed servers. 2.x serves only the 2026-07-28 MCP revision as a server; as a client it probes `server/discover` and falls back to the legacy handshake |
+| @mastra/loggers                                              | ^1.3           | PinoLogger for structured logs                                                                                                                                                       |
+| @a2a-js/sdk                                                  | ^0.3           | Official A2A types (agent card `securitySchemes`)                                                                                                                                    |
+| @ai-sdk/openai-compatible                                    | 3.0.63         | AgentBase LLM gateway client (see below); pinned to the provider `@mastra/core` ships                                                                                                |
+| @ai-sdk/provider                                             | 4.0.22         | `LanguageModelV4` type for the gateway client; the same version `@mastra/core` ships                                                                                                 |
+| mastra                                                       | ^1.34          | CLI: `mastra dev` / `mastra build`, run with `MASTRA_TELEMETRY_DISABLED=1` (usage analytics off; the runtime image sets it too)                                                      |
+| @precast/a2ui                                                | workspace      | `show_card` tool + A2UI middleware (see §4)                                                                                                                                          |
+| hono (dev)                                                   | 4.13.3         | Pinned to the version Mastra serves on, so the A2UI middleware test (AGT-014) exercises the same request-body caching as production                                                  |
+| @mastra/deployer (dev)                                       | ^1.78          | `createHonoServer` for AGT-016, which runs A2UI through Mastra's own A2A server                                                                                                      |
+| @opentelemetry/sdk-node                                      | ^0.221         | Telemetry SDK: providers, batch processors, the 30 s metric reader. See INTEGRATION_AGENTBASE §7.13                                                                                  |
+| @opentelemetry/exporter-{trace,metrics,logs}-otlp-proto      | ^0.221         | OTLP over `http/protobuf`, what AgentBase injects                                                                                                                                    |
+| @opentelemetry/exporter-{trace,metrics,logs}-otlp-http       | ^0.221         | OTLP over `http/json`, when `OTEL_EXPORTER_OTLP_PROTOCOL` asks for it                                                                                                                |
+| @opentelemetry/instrumentation-http / -undici                | ^0.221 / ^0.31 | W3C `traceparent` in on inbound requests and out on `fetch` egress                                                                                                                   |
+| @opentelemetry/api / api-logs                                | ^1.9 / ^0.221  | Tracer, meter and logger APIs                                                                                                                                                        |
+| esbuild (dev)                                                | ^0.28          | Builds `telemetry.mjs`, the `--import` preload the image and `pnpm poc` start first, next to the Mastra bundle                                                                       |
+| zod                                                          | ^3             | Tool input/output schemas + env validation                                                                                                                                           |
+| @types/pg (dev)                                              | ^8             | Types for the `pg` driver that provisions the agent-memory schema                                                                                                                    |
+| vitest (dev)                                                 | ^2             | Unit and integration specs alongside source (`pnpm test`)                                                                                                                            |
+| @stryker-mutator/core / @stryker-mutator/vitest-runner (dev) | ^10            | `pnpm test:mutation` on the auth middleware (opt-in)                                                                                                                                 |
 
 > The model always comes from the organisation's **AgentBase LLM gateway**
 > (`@ai-sdk/openai-compatible` against `{AGENTBASE_URL}/proxy/llm/<org>/<model-slug>/v1`,
@@ -148,33 +149,34 @@ lives in `src/mastra/` (`index.ts` instance, `agents/`, `tools/`). ESM, no decor
 
 ## 3. Web (`apps/web/`)
 
-| Dependency                            | Version    | Purpose                                                                                                             |
-| ------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------- |
-| next                                  | ^16        | Next.js framework (App Router)                                                                                      |
-| react / react-dom                     | ^19        | UI runtime                                                                                                          |
-| @astryxdesign/core                    | ^0.7.4     | Astryx design system components + tokens                                                                            |
-| @astryxdesign/theme-neutral           | ^0.7.4     | Astryx theme (CSS custom properties + theme object)                                                                 |
-| @astryxdesign/cli                     | ^0.7.4     | Astryx CLI (`astryx component`, docs, templates)                                                                    |
-| @a2ui/react                           | 0.14.0     | A2UI v0.9 surface renderer; `app/a2ui/catalog.tsx` implements `raya.blocks.v1` on Astryx. Pinned exact: 0.x preview |
-| @a2ui/web_core                        | 0.14.0     | A2UI message processor, catalog model and validation (peer of `@a2ui/react`)                                        |
-| @precast/a2ui                         | workspace  | Catalog id, client capabilities, reply and press readers                                                            |
-| @tiptap/react                         | ^3.34      | React bindings for the rich chat composer; initialized client-side after hydration                                  |
-| @tiptap/pm                            | ^3.34      | Required ProseMirror runtime for Tiptap                                                                             |
-| @tiptap/starter-kit                   | ^3.34      | Paragraphs, inline marks, lists and standard editor behavior                                                        |
-| @tiptap/extension-placeholder         | ^3.34      | Accessible empty-composer prompt                                                                                    |
-| zod                                   | ^3         | Catalog component schemas                                                                                           |
-| tailwindcss                           | ^4         | Utility classes for layout/spacing                                                                                  |
-| @tailwindcss/postcss                  | ^4         | Tailwind v4 PostCSS plugin                                                                                          |
-| postcss                               | ^8         | PostCSS (Tailwind pipeline)                                                                                         |
-| @types/react / @types/react-dom       | ^19        | React type definitions                                                                                              |
-| better-auth                           | ^1.7       | Sign-in inside the web app (`app/lib/auth.ts`, `/api/auth/*`); tables created at startup by `instrumentation.ts`    |
-| kysely / pg                           | ^0.29 / ^8 | Better Auth's Postgres dialect and driver                                                                           |
-| pino / pino-pretty                    | ^9 / ^13   | Structured server logs; pretty-printed in development                                                               |
-| @types/pg                             | ^8         | Types for the `pg` driver                                                                                           |
-| eslint                                | ^10        | Lint, from the shared root flat config                                                                              |
-| vitest                                | ^2         | Unit and fitness-guard specs in `apps/web/test/`                                                                    |
-| @playwright/test                      | ^1         | Browser specs in `apps/web/e2e/` (`pnpm test:e2e`)                                                                  |
-| fast-check / mdast-util-from-markdown | ^4 / ^2    | Property tests (WEB-055, WEB-056); the parser reads the composer's Markdown back                                    |
+| Dependency                                             | Version    | Purpose                                                                                                             |
+| ------------------------------------------------------ | ---------- | ------------------------------------------------------------------------------------------------------------------- |
+| next                                                   | ^16        | Next.js framework (App Router)                                                                                      |
+| react / react-dom                                      | ^19        | UI runtime                                                                                                          |
+| @astryxdesign/core                                     | ^0.7.4     | Astryx design system components + tokens                                                                            |
+| @astryxdesign/theme-neutral                            | ^0.7.4     | Astryx theme (CSS custom properties + theme object)                                                                 |
+| @astryxdesign/cli                                      | ^0.7.4     | Astryx CLI (`astryx component`, docs, templates)                                                                    |
+| @a2ui/react                                            | 0.14.0     | A2UI v0.9 surface renderer; `app/a2ui/catalog.tsx` implements `raya.blocks.v1` on Astryx. Pinned exact: 0.x preview |
+| @a2ui/web_core                                         | 0.14.0     | A2UI message processor, catalog model and validation (peer of `@a2ui/react`)                                        |
+| @precast/a2ui                                          | workspace  | Catalog id, client capabilities, reply and press readers                                                            |
+| @tiptap/react                                          | ^3.34      | React bindings for the rich chat composer; initialized client-side after hydration                                  |
+| @tiptap/pm                                             | ^3.34      | Required ProseMirror runtime for Tiptap                                                                             |
+| @tiptap/starter-kit                                    | ^3.34      | Paragraphs, inline marks, lists and standard editor behavior                                                        |
+| @tiptap/extension-placeholder                          | ^3.34      | Accessible empty-composer prompt                                                                                    |
+| zod                                                    | ^3         | Catalog component schemas                                                                                           |
+| tailwindcss                                            | ^4         | Utility classes for layout/spacing                                                                                  |
+| @tailwindcss/postcss                                   | ^4         | Tailwind v4 PostCSS plugin                                                                                          |
+| postcss                                                | ^8         | PostCSS (Tailwind pipeline)                                                                                         |
+| @types/react / @types/react-dom                        | ^19        | React type definitions                                                                                              |
+| better-auth                                            | ^1.7       | Sign-in inside the web app (`app/lib/auth.ts`, `/api/auth/*`); tables created at startup by `instrumentation.ts`    |
+| kysely / pg                                            | ^0.29 / ^8 | Better Auth's Postgres dialect and driver                                                                           |
+| pino / pino-pretty                                     | ^9 / ^13   | Structured server logs; pretty-printed in development                                                               |
+| @types/pg                                              | ^8         | Types for the `pg` driver                                                                                           |
+| eslint                                                 | ^10        | Lint, from the shared root flat config                                                                              |
+| vitest                                                 | ^2         | Unit and fitness-guard specs in `apps/web/test/`                                                                    |
+| @playwright/test                                       | ^1         | Browser specs in `apps/web/e2e/` (`pnpm test:e2e`)                                                                  |
+| fast-check / mdast-util-from-markdown                  | ^4 / ^2    | Property tests (WEB-055, WEB-056); the parser reads the composer's Markdown back                                    |
+| @stryker-mutator/core / @stryker-mutator/vitest-runner | ^10        | `pnpm test:mutation` on agent context and the rate limit (opt-in)                                                   |
 
 > **Theme selection.** `pnpm bootstrap` asks which APC theme to ship; `pnpm set-theme <name>`
 > changes it. The choice is a single constant in `apps/web/app/theme/apc-theme.ts`, rendered

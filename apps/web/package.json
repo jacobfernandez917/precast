@@ -9,6 +9,7 @@
     "build": "dotenv -e ../../.env -- next build --webpack",
     "start": "dotenv -e ../../.env -- next start -p 45001",
     "test": "vitest run",
+    "test:mutation": "stryker run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "test:e2e:install": "playwright install --with-deps chromium",
@@ -39,6 +40,8 @@
   "devDependencies": {
     "@astryxdesign/cli": "^0.7.4",
     "@playwright/test": "^1.0.0",
+    "@stryker-mutator/core": "^10.1.1",
+    "@stryker-mutator/vitest-runner": "^10.1.1",
     "@tailwindcss/postcss": "^4.3.2",
     "@types/node": "^24.0.0",
     "@types/pg": "^8.23.1",

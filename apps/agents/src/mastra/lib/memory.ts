@@ -1,3 +1,4 @@
+import type { MastraCompositeStore } from '@mastra/core/storage';
 import { Memory } from '@mastra/memory';
 import { getMastraStore } from './storage';
 
@@ -40,10 +41,12 @@ import { getMastraStore } from './storage';
  * you actually want fuzzy recall of what was *said*, and note it additionally
  * requires a vector store and an embedder.
  */
-export function createAgentMemory(): Memory {
+export function createAgentMemory(
+  // Shared store — one pool for the process. See lib/storage.ts. Evals pass an in-memory one.
+  storage: MastraCompositeStore = getMastraStore(),
+): Memory {
   return new Memory({
-    // Shared store — one pool for the process. See lib/storage.ts.
-    storage: getMastraStore(),
+    storage,
     options: {
       // Recent turns replayed verbatim into context.
       lastMessages: 20,
