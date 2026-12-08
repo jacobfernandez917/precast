@@ -18,6 +18,7 @@
     "docker-compose.yml",
     "apps/web/app/theme/apc-themes.css",
     "apps/web/app/theme/apc.tokens.json",
+    "eslint.boundaries.js",
     "eslint.config.js",
     "precast.manifest.json",
     "scripts/**",

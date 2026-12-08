@@ -1,6 +1,7 @@
 import eslint from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import prettierConfig from 'eslint-config-prettier';
+import boundaries from './eslint.boundaries.js';
 
 export default tseslint.config(
   eslint.configs.recommended,
@@ -23,6 +24,16 @@ export default tseslint.config(
     ignores: ['**/*.spec.{ts,tsx}', '**/*.test.{ts,tsx}'],
     rules: {
       'no-console': ['error', { allow: ['info', 'warn', 'error'] }],
+    },
+  },
+  {
+    // Import boundaries (eslint.boundaries.js): no app imports another app or is imported by a
+    // package, and no 'use client' module imports a server-only one.
+    files: ['apps/**/*.{ts,tsx,js,mjs}', 'packages/**/*.{ts,tsx,js,mjs}'],
+    plugins: { boundaries },
+    rules: {
+      'boundaries/workspace': 'error',
+      'boundaries/client-server': 'error',
     },
   },
   {
