@@ -122,6 +122,24 @@ says so** — silence means the entry is incomplete, not that there's nothing to
   **Verify.** The command(s) that prove the upgrade landed.
 -->
 
+## Unreleased: chat agents answer in prose
+
+**What changed.** An agent given a structured-output schema in its default options
+(`defaultOptions: { structuredOutput }`, or the legacy `output`) answers every turn with that
+object, even a plain "Hey". Mastra's A2A server sends it as a text part holding the JSON string, so
+AgentBase Studio's chat and the web app show raw JSON, usually with every field null. A new check,
+AGT-061, fails the agents tests when any `new Agent({…})` does this; a per-call `structuredOutput`
+inside a tool is still fine. CLAUDE.md §4.1 states the rule.
+
+**Handled by `pnpm precast:update`.** CLAUDE.md. The check is under `apps/`.
+
+**Manual steps.**
+
+1. Copy `apps/agents/src/mastra/prose-replies.spec.ts` and run `pnpm -F @precast/agents test`.
+2. If it names an agent, take the schema out of its default options and let it answer in words.
+   Show the structured result with `show_card`, or produce it in a tool or workflow that the
+   agent calls.
+
 ## Unreleased: a notch shows which agents the web app uses
 
 **What changed.** Every page can show a notch fixed at the top centre, like a mobile app's debug
