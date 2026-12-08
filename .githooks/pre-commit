@@ -2,98 +2,121 @@
 # ─── Documentation contract enforcement pre-commit hook ─────────────────────
 # Blocks any commit that touches non-trivial files without also staging
 # HANDOFF.md, PROGRESS.md, and README.md. When the commit touches code under
-# apps/ or packages/ (a "new build"), docs/TEST_CASES.md is required too.
+# apps/ or packages/ (a "new build"), docs/TEST_CASES.md is required too, and
+# a change to any package.json's dependencies requires docs/TECH_STACK.md.
+# lint-staged runs afterwards on every commit.
 #
-# Bypass: SKIP_DOC_CHECK=1 git commit -m "..."
+# Bypass the doc check: SKIP_DOC_CHECK=1 git commit -m "..." (lint-staged still runs)
+# Bypass lint-staged:   SKIP_LINT_STAGED=1
 #
 # Activate: git config core.hooksPath .githooks
 
 set -e
 
-if [ -n "$SKIP_DOC_CHECK" ]; then
-  echo "⚠️  SKIP_DOC_CHECK set — bypassing documentation contract check."
-  exit 0
-fi
+doc_check() {
 
-# Files that are considered "non-trivial" — changes to these trigger the check
-TRIGGER_PATTERNS="\.(ts|tsx|jsx|js|mjs|cjs|json|yml|yaml|md|sh|css|env\.example)$"
+  # Files that are considered "non-trivial" — changes to these trigger the check
+  TRIGGER_PATTERNS="\.(ts|tsx|jsx|js|mjs|cjs|json|yml|yaml|md|sh|css|env\.example)$"
 
-# Code source under apps/ or packages/ — changes to these are a "new build" and
-# additionally require the testing catalog (docs/TEST_CASES.md) per CLAUDE.md §4.2.
-CODE_PATTERNS="^(apps|packages)/.*\.(ts|tsx|jsx|js|mjs|cjs)$"
+  # Code source under apps/ or packages/ — changes to these are a "new build" and
+  # additionally require the testing catalog (docs/TEST_CASES.md) per CLAUDE.md §4.2.
+  CODE_PATTERNS="^(apps|packages)/.*\.(ts|tsx|jsx|js|mjs|cjs)$"
 
-REQUIRED_FILES="docs/HANDOFF.md docs/PROGRESS.md README.md"
+  REQUIRED_FILES="docs/HANDOFF.md docs/PROGRESS.md README.md"
 
-staged_files=$(git diff --cached --name-only --diff-filter=ACM)
+  # Prints a manifest's dependency maps (from stdin) in a stable form; empty for no file.
+  DEPS_OF='let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{if(!s)return;const j=JSON.parse(s);console.log(JSON.stringify([j.dependencies||{},j.devDependencies||{}]))})'
 
-# Check if any staged file matches a trigger pattern
-has_triggers=0
-has_code=0
-for f in $staged_files; do
-  if echo "$f" | grep -qE "$TRIGGER_PATTERNS"; then
-    # Only trigger for non-doc source files, not for the required docs themselves
-    case "$f" in
-      docs/HANDOFF.md|docs/PROGRESS.md|docs/TEST_CASES.md|README.md)
-        # These are the required docs themselves — don't trigger
-        ;;
-      *)
-        has_triggers=1
-        ;;
-    esac
-  fi
-  if echo "$f" | grep -qE "$CODE_PATTERNS"; then
-    has_code=1
-  fi
-done
+  staged_files=$(git diff --cached --name-only --diff-filter=ACM)
 
-# A "new build" (code touched under apps/ or packages/) must also stage the
-# testing catalog so tests and their run status stay current.
-if [ "$has_code" = "1" ]; then
-  REQUIRED_FILES="$REQUIRED_FILES docs/TEST_CASES.md"
-fi
-
-if [ "$has_triggers" = "0" ]; then
-  exit 0
-fi
-
-# Check that all required files are also staged
-missing=""
-for f in $REQUIRED_FILES; do
-  found=0
-  for sf in $staged_files; do
-    if [ "$sf" = "$f" ]; then
-      found=1
-      break
+  # Check if any staged file matches a trigger pattern
+  has_triggers=0
+  has_code=0
+  for f in $staged_files; do
+    if echo "$f" | grep -qE "$TRIGGER_PATTERNS"; then
+      # Only trigger for non-doc source files, not for the required docs themselves
+      case "$f" in
+        docs/HANDOFF.md|docs/PROGRESS.md|docs/TEST_CASES.md|README.md)
+          # These are the required docs themselves — don't trigger
+          ;;
+        *)
+          has_triggers=1
+          ;;
+      esac
+    fi
+    if echo "$f" | grep -qE "$CODE_PATTERNS"; then
+      has_code=1
     fi
   done
-  if [ "$found" = "0" ]; then
-    missing="$missing $f"
-  fi
-done
 
-if [ -n "$missing" ]; then
-  echo "❌ Documentation contract violation:"
-  echo "   Non-trivial files changed but the following required docs are NOT staged:"
-  echo ""
-  for f in $missing; do
-    echo "     • $f"
+  # A "new build" (code touched under apps/ or packages/) must also stage the
+  # testing catalog so tests and their run status stay current.
+  if [ "$has_code" = "1" ]; then
+    REQUIRED_FILES="$REQUIRED_FILES docs/TEST_CASES.md"
+  fi
+
+  # Changed dependencies must land with the inventory (CLAUDE.md §4.8).
+  for f in $staged_files; do
+    case "$f" in
+      package.json|*/package.json)
+        if [ "$(git show "HEAD:$f" 2>/dev/null | node -e "$DEPS_OF")" != "$(git show ":$f" | node -e "$DEPS_OF")" ]; then
+          REQUIRED_FILES="$REQUIRED_FILES docs/TECH_STACK.md"
+          break
+        fi
+        ;;
+    esac
   done
-  echo ""
-  echo "   These docs must be updated and staged in the same commit:"
-  echo "     - docs/HANDOFF.md (continuity checkpoint)"
-  echo "     - docs/PROGRESS.md (context memory + session log)"
-  echo "     - docs/TEST_CASES.md (test catalog + run status — when code under apps/ or packages/ changed)"
-  echo "     - README.md (user-facing overview)"
-  echo ""
-  echo "   Bypass with: SKIP_DOC_CHECK=1 git commit ..."
-  echo "   (Explain why in the commit message.)"
-  exit 1
+
+  if [ "$has_triggers" = "0" ]; then
+    return 0
+  fi
+
+  # Check that all required files are also staged
+  missing=""
+  for f in $REQUIRED_FILES; do
+    found=0
+    for sf in $staged_files; do
+      if [ "$sf" = "$f" ]; then
+        found=1
+        break
+      fi
+    done
+    if [ "$found" = "0" ]; then
+      missing="$missing $f"
+    fi
+  done
+
+  if [ -n "$missing" ]; then
+    echo "❌ Documentation contract violation:"
+    echo "   Non-trivial files changed but the following required docs are NOT staged:"
+    echo ""
+    for f in $missing; do
+      echo "     • $f"
+    done
+    echo ""
+    echo "   These docs must be updated and staged in the same commit:"
+    echo "     - docs/HANDOFF.md (continuity checkpoint)"
+    echo "     - docs/PROGRESS.md (context memory + session log)"
+    echo "     - docs/TEST_CASES.md (test catalog + run status — when code under apps/ or packages/ changed)"
+    echo "     - README.md (user-facing overview)"
+    echo "     - docs/TECH_STACK.md (inventory — when a package.json's dependencies changed)"
+    echo ""
+    echo "   Bypass with: SKIP_DOC_CHECK=1 git commit ..."
+    echo "   (Explain why in the commit message.)"
+    return 1
+  fi
+
+  echo "✅ Documentation contract satisfied — all required docs are staged."
+}
+
+if [ -n "$SKIP_DOC_CHECK" ]; then
+  echo "⚠️  SKIP_DOC_CHECK set — bypassing documentation contract check (lint-staged still runs)."
+else
+  doc_check || exit 1
 fi
 
-echo "✅ Documentation contract satisfied — all required docs are staged."
-
 # ─── Lint-staged: ESLint + Prettier on staged files ─────────────────────────
-# Runs after the doc-contract check. Skips gracefully if deps aren't installed.
+# Runs on every commit, after the doc-contract check. Skips gracefully if deps aren't installed.
 if [ -z "$SKIP_LINT_STAGED" ] && [ -x node_modules/.bin/lint-staged ]; then
   node_modules/.bin/lint-staged || exit 1
 fi

@@ -132,6 +132,8 @@ lives in `src/mastra/` (`index.ts` instance, `agents/`, `tools/`). ESM, no decor
 | @opentelemetry/api / api-logs                           | ^1.9 / ^0.221  | Tracer, meter and logger APIs                                                                                                                                                        |
 | esbuild (dev)                                           | ^0.28          | Builds `telemetry.mjs`, the `--import` preload the image and `pnpm poc` start first, next to the Mastra bundle                                                                       |
 | zod                                                     | ^3             | Tool input/output schemas + env validation                                                                                                                                           |
+| @types/pg (dev)                                         | ^8             | Types for the `pg` driver that provisions the agent-memory schema                                                                                                                    |
+| vitest (dev)                                            | ^2             | Unit and integration specs alongside source (`pnpm test`)                                                                                                                            |
 
 > The model always comes from the organisation's **AgentBase LLM gateway**
 > (`@ai-sdk/openai-compatible` against `{AGENTBASE_URL}/proxy/llm/<org>/<model-slug>/v1`,
@@ -167,6 +169,11 @@ lives in `src/mastra/` (`index.ts` instance, `agents/`, `tools/`). ESM, no decor
 | @types/react / @types/react-dom | ^19        | React type definitions                                                                                              |
 | better-auth                     | ^1.7       | Sign-in inside the web app (`app/lib/auth.ts`, `/api/auth/*`); tables created at startup by `instrumentation.ts`    |
 | kysely / pg                     | ^0.29 / ^8 | Better Auth's Postgres dialect and driver                                                                           |
+| pino / pino-pretty              | ^9 / ^13   | Structured server logs; pretty-printed in development                                                               |
+| @types/pg                       | ^8         | Types for the `pg` driver                                                                                           |
+| eslint                          | ^10        | Lint, from the shared root flat config                                                                              |
+| vitest                          | ^2         | Unit and fitness-guard specs in `apps/web/test/`                                                                    |
+| @playwright/test                | ^1         | Browser specs in `apps/web/e2e/` (`pnpm test:e2e`)                                                                  |
 
 > **Theme selection.** `pnpm bootstrap` asks which APC theme to ship; `pnpm set-theme <name>`
 > changes it. The choice is a single constant in `apps/web/app/theme/apc-theme.ts`, rendered
@@ -191,11 +198,12 @@ lives in `src/mastra/` (`index.ts` instance, `agents/`, `tools/`). ESM, no decor
 
 ## 4. Shared (`packages/shared/`)
 
-| Dependency  | Version | Purpose                         |
-| ----------- | ------- | ------------------------------- |
-| zod         | ^3      | Schema validation + env parsing |
-| @types/node | ^24     | `process` types for env parser  |
-| typescript  | ^5.9    | Type definitions                |
+| Dependency  | Version | Purpose                           |
+| ----------- | ------- | --------------------------------- |
+| zod         | ^3      | Schema validation + env parsing   |
+| @types/node | ^24     | `process` types for env parser    |
+| typescript  | ^5.9    | Type definitions                  |
+| vitest      | ^2      | Unit specs (also `packages/a2ui`) |
 
 > `packages/shared` compiles to **ESM** (NodeNext) so Mastra's bundler can
 > statically analyze its named exports; relative imports use `.js` extensions.
@@ -266,6 +274,25 @@ Postgres/Redis run on your remote/managed provider — their ports are part of t
 > Playwright is **autonomous**: its `webServer` block boots `next dev` itself,
 > so `pnpm test:e2e` needs no manually-started app. Install the browser once
 > with `pnpm -F @precast/web test:e2e:install` (or `playwright install chromium`).
+
+### Workspace tooling (root `package.json`)
+
+| Dependency             | Version | Purpose                                                                 |
+| ---------------------- | ------- | ----------------------------------------------------------------------- |
+| turbo                  | ^2      | Runs each package's build, lint, typecheck and test in dependency order |
+| typescript             | ^5.9    | Workspace typecheck (`pnpm verify:poc`)                                 |
+| eslint / @eslint/js    | ^10     | Flat config in `eslint.config.js`                                       |
+| typescript-eslint      | ^8      | TypeScript rules and parser for ESLint                                  |
+| eslint-config-prettier | ^10     | Turns off the ESLint rules Prettier owns                                |
+| prettier               | ^3      | Formatting (`pnpm format`)                                              |
+| lint-staged            | ^17     | Lints and formats staged files from `.githooks/pre-commit`              |
+| dotenv-cli             | ^11     | Loads the root `.env` for the dev scripts                               |
+| pg                     | ^8      | `pnpm db:provision` (`scripts/provision-db.mjs`)                        |
+| ssh2                   | 1.17.0  | Public preview tunnel (`scripts/preview-tunnel.mjs`), pinned exactly    |
+
+> Every direct dependency of every workspace package is a row in one of these tables, with
+> the major version the manifests install; `apps/web/test/tech-stack.spec.ts` (WEB-052) fails
+> on a missing row, a wrong major or a row nothing depends on.
 
 ---
 
