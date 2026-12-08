@@ -103,9 +103,9 @@ export function signalDisabledReason(signal: Signal, env: Env = process.env): st
 }
 
 export interface SignalExporters {
-  traces?: tracing.SpanExporter;
-  metrics?: sdkMetrics.PushMetricExporter;
-  logs?: sdkLogs.LogRecordExporter;
+  traces?: tracing.SpanExporter | undefined;
+  metrics?: sdkMetrics.PushMetricExporter | undefined;
+  logs?: sdkLogs.LogRecordExporter | undefined;
 }
 
 /**
@@ -480,8 +480,9 @@ export function startAgentTelemetry(options: StartOptions = {}): TelemetryState 
   try {
     installDiagLogger();
     const exporters = options.exporters ?? createSignalExporters(env);
+    const name = serviceName(env);
     const sdk = new NodeSDK({
-      serviceName: serviceName(env),
+      ...(name === undefined ? {} : { serviceName: name }),
       spanProcessors: exporters.traces
         ? [new tracing.BatchSpanProcessor(new ContentSafeSpanExporter(exporters.traces))]
         : [],
@@ -514,8 +515,9 @@ export function startAgentTelemetry(options: StartOptions = {}): TelemetryState 
 
     state.sdk = sdk;
     state.signals = SIGNALS.filter((s) => exporters[s]);
-    if (state.signals.length) {
-      const host = hostOf(signalEndpoint(state.signals[0], env));
+    const first = state.signals[0];
+    if (first) {
+      const host = hostOf(signalEndpoint(first, env));
       console.info(`[otel] exporting ${state.signals.join(', ')}${host ? ` to ${host}` : ''}`);
       emitAgentLog('agents.telemetry.started', 'INFO');
     }

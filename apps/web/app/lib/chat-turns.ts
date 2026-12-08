@@ -40,9 +40,9 @@ export type TurnOutcome =
       a2ui: unknown[];
       via: A2aTransport;
       taskState?: A2aTaskState;
-      conversationId?: string;
+      conversationId?: string | undefined;
     }
-  | { kind: 'error'; error: string; conversationId?: string };
+  | { kind: 'error'; error: string; conversationId?: string | undefined };
 
 const WAITING_TEXT: Partial<Record<A2aTaskState, string>> = {
   'input-required': 'The agent needs more information to continue. Reply to answer it.',

@@ -267,7 +267,7 @@ const MINTED =
 const CARD = 'https://ab.test/proxy/a2a/org/hannibal-x/.well-known/agent.json';
 const REPLY = `Here you go.\n\nConnection string:\n\`\`\`text\n${MINTED}\n\`\`\`\n\nEnvironment variables:\n\`\`\`bash\nPGHOST='db.rds.amazonaws.com'\n\`\`\``;
 
-type Sent = { url: string; auth?: string; body?: Record<string, unknown> };
+type Sent = { url: string; auth?: string | undefined; body?: Record<string, unknown> };
 
 /** A fake AgentBase: the token endpoint, the MCP tools, the cards and the A2A proxy. */
 function fakeAgentBase(

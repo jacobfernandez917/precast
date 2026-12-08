@@ -33,7 +33,8 @@ export function createTelemetryMiddleware(
 ) {
   return async (c: TelemetryContext, next: () => Promise<void>): Promise<void> => {
     const call = c.req.method === 'POST' ? A2A_CALL.exec(c.req.path) : null;
-    if (!call) return next();
+    const agentSegment = call?.[1];
+    if (agentSegment === undefined) return next();
 
     const started = now();
     let status = 500;
@@ -42,7 +43,7 @@ export function createTelemetryMiddleware(
       status = c.res?.status ?? 500;
     } finally {
       emit('agent.request', status >= 500 ? 'ERROR' : status >= 400 ? 'WARN' : 'INFO', {
-        'gen_ai.agent.id': agentIdFrom(call[1]),
+        'gen_ai.agent.id': agentIdFrom(agentSegment),
         'http.request.method': c.req.method,
         'http.response.status_code': status,
         'http.server.request.duration': Math.round(now() - started) / 1000,

@@ -512,7 +512,9 @@ describe('AGT-049 preflight before the first project write', () => {
         const fd = openSync(credential, 'r');
         try {
           let stdout = '';
-          runInNewContext(command.argv[1], {
+          const script = command.argv[1];
+          if (script === undefined) throw new Error('the preflight command carries no script');
+          runInNewContext(script, {
             Buffer,
             require: (module: string) => {
               expect(module).toBe('node:fs');

@@ -65,7 +65,7 @@ test('E2E-019 fixture-specific public app, every collection, account isolation a
       401,
     );
   await createAccount(page);
-  const other = await browser.newContext({ baseURL });
+  const other = await browser.newContext(baseURL === undefined ? {} : { baseURL });
   try {
     await createAccount(await other.newPage());
     for (const collection of trial.blueprint.collections) {

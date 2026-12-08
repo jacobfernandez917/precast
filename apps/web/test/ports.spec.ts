@@ -70,7 +70,9 @@ describe('pickConsecutivePorts', () => {
   it('returns a consecutive, in-range, bindable block', async () => {
     const block = await pickConsecutivePorts();
     expect(block).toHaveLength(STACK_SIZE);
-    expect(block).toEqual([block[0], block[0] + 1]);
+    const first = block[0];
+    if (first === undefined) throw new Error('pickConsecutivePorts returned an empty block');
+    expect(block).toEqual([first, first + 1]);
     expect(block[0]).toBeGreaterThanOrEqual(PORT_RANGE.min);
     expect(block[STACK_SIZE - 1]).toBeLessThan(EPHEMERAL_START);
   });
@@ -120,9 +122,10 @@ describe('env files: no inline comment can become a value', () => {
     for (const [i, line] of readFileSync(join(REPO_ROOT, '.env.example'), 'utf8')
       .split('\n')
       .entries()) {
-      const m = /^[A-Z_][A-Z0-9_]*=(.*)$/.exec(line);
+      const value = /^[A-Z_][A-Z0-9_]*=(.*)$/.exec(line)?.[1];
       // eslint-disable-next-line no-control-regex
-      if (m && /[^\x00-\x7F]/.test(m[1])) bad.push(`.env.example:${i + 1}  ${line}`);
+      if (value !== undefined && /[^\x00-\x7F]/.test(value))
+        bad.push(`.env.example:${i + 1}  ${line}`);
     }
     expect(bad, 'a non-latin-1 character in an env value breaks HTTP header encoding').toEqual([]);
   });

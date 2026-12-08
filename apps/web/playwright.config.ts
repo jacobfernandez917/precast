@@ -18,14 +18,16 @@ export default defineConfig({
     trace: 'on-first-retry',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
-  webServer: process.env.PRD_E2E_BASE_URL
-    ? undefined
+  ...(process.env.PRD_E2E_BASE_URL
+    ? {}
     : {
-        // `next dev` boots the full app (SSR + route handlers) with no pre-build,
-        // so `pnpm test:e2e` is self-contained.
-        command: `next dev -p ${PORT} -H ${HOST}`,
-        url: baseURL,
-        timeout: 120_000,
-        reuseExistingServer: !process.env.CI,
-      },
+        webServer: {
+          // `next dev` boots the full app (SSR + route handlers) with no pre-build,
+          // so `pnpm test:e2e` is self-contained.
+          command: `next dev -p ${PORT} -H ${HOST}`,
+          url: baseURL,
+          timeout: 120_000,
+          reuseExistingServer: !process.env.CI,
+        },
+      }),
 });

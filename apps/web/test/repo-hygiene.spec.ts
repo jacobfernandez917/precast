@@ -24,6 +24,11 @@ import { replaceToken } from '../../../scripts/rename-project.mjs';
 const REPO_ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 const read = (rel: string) => readFileSync(join(REPO_ROOT, rel), 'utf8');
 const exists = (rel: string) => existsSync(join(REPO_ROOT, rel));
+const group = (m: RegExpMatchArray, i: number): string => {
+  const value = m[i];
+  if (value === undefined) throw new Error(`capture group ${i} is missing from "${m[0]}"`);
+  return value;
+};
 
 // ── SMOKE-001 ───────────────────────────────────────────────────────────────
 describe('SMOKE-001 — required files exist', () => {
@@ -224,7 +229,8 @@ describe('SMOKE-012 — internal doc links resolve', () => {
       const abs = join(REPO_ROOT, rel);
       if (!existsSync(abs)) continue;
       for (const m of read(rel).matchAll(/\]\(([^)#:]+\.md)(#[^)]*)?\)/g)) {
-        if (!existsSync(resolve(dirname(abs), m[1]))) broken.push(`${rel} -> ${m[1]}`);
+        const target = group(m, 1);
+        if (!existsSync(resolve(dirname(abs), target))) broken.push(`${rel} -> ${target}`);
       }
     }
     expect(broken, `broken internal links:\n${broken.join('\n')}`).toEqual([]);
@@ -246,16 +252,17 @@ describe('SMOKE-013 — PROGRESS freshness marker', () => {
    * signals lost context.
    */
   const stamp = /\*\*Last Updated:\*\*\s*(\d{4}-\d{2}-\d{2})/.exec(read('docs/PROGRESS.md'));
+  const stampDate = stamp?.[1] ?? '';
 
   it('PROGRESS.md carries a parseable Last Updated date', () => {
     expect(stamp, 'PROGRESS.md must carry `**Last Updated:** YYYY-MM-DD`').not.toBeNull();
-    expect(Number.isNaN(Date.parse(stamp![1]))).toBe(false);
+    expect(Number.isNaN(Date.parse(stampDate))).toBe(false);
   });
 
   it.skipIf(process.env.PRECAST_ENFORCE_DOC_FRESHNESS !== '1')(
     'PROGRESS.md was updated within 14 days',
     () => {
-      const age = (Date.now() - Date.parse(stamp![1])) / 86_400_000;
+      const age = (Date.now() - Date.parse(stampDate)) / 86_400_000;
       expect(age, `PROGRESS.md is ${Math.round(age)} days old`).toBeLessThan(14);
     },
   );
@@ -319,13 +326,13 @@ describe('DOC-005 — ADRs are well formed', () => {
 
   it('every ADR has an id and a title', () => {
     expect(adrs.length, 'no ADRs found — the heading format may have drifted').toBeGreaterThan(0);
-    for (const [, id, title] of adrs) {
+    for (const [, id, title = ''] of adrs) {
       expect(title.trim().length, `${id} has no title`).toBeGreaterThan(0);
     }
   });
 
   it('ADR ids are unique and sequential from 000', () => {
-    const ids = adrs.map(([, id]) => Number(id.slice(4)));
+    const ids = adrs.map((m) => Number(group(m, 1).slice(4)));
     expect(new Set(ids).size, 'duplicate ADR ids').toBe(ids.length);
     expect([...ids].sort((a, b) => a - b)).toEqual(Array.from({ length: ids.length }, (_, i) => i));
   });
@@ -428,7 +435,7 @@ describe('SMOKE-017 — a fresh scaffold can actually boot', () => {
     for (const key of ['AGENT_API_TOKEN', 'BETTER_AUTH_SECRET']) {
       const line = new RegExp(`^${key}=(.*)$`, 'm').exec(example);
       expect(line, `.env.example must declare ${key}`).not.toBeNull();
-      expect(line![1].trim(), `.env.example must not carry a real ${key}`).toBe('');
+      expect(line?.[1]?.trim(), `.env.example must not carry a real ${key}`).toBe('');
     }
   });
 
@@ -438,7 +445,7 @@ describe('SMOKE-017 — a fresh scaffold can actually boot', () => {
     // exactly how AGENTBASE_URL slipped past discovery's `!base` check.
     const hosts = [...example.matchAll(/^([A-Z_]+)=(https?:\/\/[^\s]+)$/gm)];
     expect(hosts.length).toBeGreaterThan(0);
-    for (const [, key, url] of hosts) {
+    for (const [, key, url = ''] of hosts) {
       if (/localhost|127\.0\.0\.1/.test(url)) continue;
       expect(
         /example\.com|example\.org|your-|REPLACE/i.test(url),
@@ -471,14 +478,14 @@ describe('SMOKE-018 — AGENTS.md stays true to the repo', () => {
 
   it('every doc it links to exists', () => {
     const broken = [...agents.matchAll(/\]\(([^)#:]+\.md)\)/g)]
-      .map((m) => m[1])
+      .map((m) => group(m, 1))
       .filter((rel) => !exists(rel));
     expect(broken, `AGENTS.md links to missing docs: ${broken.join(', ')}`).toEqual([]);
   });
 
   it('every pnpm command it names is a real script', () => {
     const scripts = Object.keys(JSON.parse(read('package.json')).scripts);
-    const cited = [...new Set([...agents.matchAll(/`pnpm ([a-z:]+)`/g)].map((m) => m[1]))];
+    const cited = [...new Set([...agents.matchAll(/`pnpm ([a-z:]+)`/g)].map((m) => group(m, 1)))];
     expect(cited.length, 'AGENTS.md should name the commands an agent needs').toBeGreaterThan(3);
     const missing = cited.filter((c) => !scripts.includes(c));
     expect(missing, `AGENTS.md cites commands that do not exist: ${missing.join(', ')}`).toEqual(

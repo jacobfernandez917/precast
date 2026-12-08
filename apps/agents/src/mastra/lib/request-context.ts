@@ -37,12 +37,12 @@ export const AGENTBASE_CHAIN_HEADER = 'x-agentbase-chain';
 
 export interface RequestContext {
   /** The end-user subject this turn acts for, e.g. `U03A8NAEH39`. */
-  onBehalfOf?: string;
+  onBehalfOf?: string | undefined;
   /** Signed Raya proof and AgentBase chain; opaque and forwarded only to AgentBase. */
-  rayaUserDelegation?: string;
-  agentbaseChain?: string;
+  rayaUserDelegation?: string | undefined;
+  agentbaseChain?: string | undefined;
   /** A2A text for reading the actual attached document rather than a model's paraphrase. */
-  inboundText?: string;
+  inboundText?: string | undefined;
   /**
    * The card `show_card` drew during this turn, as A2UI messages, waiting for the A2UI middleware
    * to attach it to the reply. Set by the tool, taken once by the middleware.
@@ -71,8 +71,8 @@ export function currentOnBehalfOf(): string | undefined {
 }
 
 export function currentAgentBaseProof(): {
-  rayaUserDelegation?: string;
-  agentbaseChain?: string;
+  rayaUserDelegation?: string | undefined;
+  agentbaseChain?: string | undefined;
 } {
   const store = storage.getStore();
   return {

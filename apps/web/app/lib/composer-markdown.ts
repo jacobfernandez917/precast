@@ -4,16 +4,17 @@
  * structure to Markdown so formatting reaches the agent without sending HTML.
  */
 interface ComposerMark {
-  type?: string;
-  attrs?: Record<string, unknown>;
+  type?: string | undefined;
+  attrs?: Record<string, unknown> | undefined;
 }
 
+/** Tiptap's `getJSON()` shape, which leaves absent fields as `undefined`. */
 export interface ComposerNode {
-  type?: string;
-  text?: string;
-  attrs?: Record<string, unknown>;
-  marks?: readonly ComposerMark[];
-  content?: readonly ComposerNode[];
+  type?: string | undefined;
+  text?: string | undefined;
+  attrs?: Record<string, unknown> | undefined;
+  marks?: readonly ComposerMark[] | undefined;
+  content?: readonly ComposerNode[] | undefined;
 }
 
 const MARKDOWN_PUNCTUATION = /([\\`*_[\]{}#+><|])/g;

@@ -54,7 +54,7 @@ const mcpModels = (items: unknown[]) =>
 
 /** A fetch that answers the token URL and the MCP endpoint, recording what it was sent. */
 function fakeFetch(opts: { token?: Response | Error; models?: Response | Error } = {}) {
-  const calls: Array<{ url: string; init?: RequestInit }> = [];
+  const calls: Array<{ url: string; init?: RequestInit | undefined }> = [];
   const fetch = async (url: string, init?: RequestInit) => {
     calls.push({ url, init });
     const answer = url.endsWith('/token') ? opts.token : opts.models;
@@ -77,11 +77,11 @@ describe('APP-025 pnpm connect: proves the connection before writing it', () => 
     const { fetch, calls } = fakeFetch();
     const token = await mintToken({ ...tokenArgs(), fetch });
     expect(token).toBe('tok');
-    const body = calls[0].init?.body as URLSearchParams;
+    const body = calls[0]?.init?.body as URLSearchParams;
     expect(body.get('grant_type')).toBe('client_credentials');
     expect(body.get('client_id')).toBe('client-123');
     expect(body.get('client_secret')).toBe(SECRET);
-    expect((calls[0].init?.headers as Record<string, string>)['content-type']).toBe(
+    expect((calls[0]?.init?.headers as Record<string, string>)['content-type']).toBe(
       'application/x-www-form-urlencoded',
     );
   });
@@ -114,9 +114,9 @@ describe('APP-025 pnpm connect: proves the connection before writing it', () => 
   it('lists models through agentbase.list_models with the bearer, and matches three spellings', async () => {
     const { fetch, calls } = fakeFetch();
     const items = await listModels({ apiUrl: VALUES.AGENTBASE_URL + '/', token: 'tok', fetch });
-    expect(calls[0].url).toBe('https://api.agentbase.test/mcp');
-    expect((calls[0].init?.headers as Record<string, string>).authorization).toBe('Bearer tok');
-    expect(JSON.parse(calls[0].init?.body as string).params.name).toBe('agentbase.list_models');
+    expect(calls[0]?.url).toBe('https://api.agentbase.test/mcp');
+    expect((calls[0]?.init?.headers as Record<string, string>).authorization).toBe('Bearer tok');
+    expect(JSON.parse(calls[0]?.init?.body as string).params.name).toBe('agentbase.list_models');
     expect(items).toHaveLength(2);
     expect(findModel(items, 'gemini-35-flash-a8c31bbc')?.slug).toBe('gemini-35-flash-a8c31bbc');
     expect(findModel(items, 'google/gemini-3.5-flash')?.slug).toBe('gemini-35-flash-a8c31bbc');

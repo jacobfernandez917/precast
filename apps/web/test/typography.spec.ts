@@ -29,7 +29,7 @@ const VALID = ['wrap', 'nowrap', 'balance', 'pretty', 'stable'];
 
 describe('text-wrap declarations', () => {
   it('only ever uses values the property accepts', () => {
-    const used = [...css.matchAll(/^\s*text-wrap:\s*([a-z-]+)\s*;/gm)].map((m) => m[1]);
+    const used = [...css.matchAll(/^\s*text-wrap:\s*([a-z-]+)\s*;/gm)].map((m) => m[1] ?? '');
     expect(used.length, 'globals.css should declare text-wrap at least twice').toBeGreaterThan(1);
     const invalid = used.filter((v) => !VALID.includes(v));
     expect(
@@ -59,7 +59,7 @@ describe('text-wrap declarations', () => {
     const order =
       css
         .match(/@layer\s+([^;]+);/)?.[1]
-        .split(',')
+        ?.split(',')
         .map((s) => s.trim()) ?? [];
     expect(order).toContain('components');
     expect(

@@ -17,6 +17,11 @@ vi.mock('pg', () => ({
 vi.mock('better-auth/db/migration', () => ({ getMigrations: migrations }));
 
 const TABLES = Symbol.for('precast.web.authTablesReady');
+function firstMigrationOptions() {
+  const call = migrations.mock.calls[0];
+  if (!call) throw new Error('getMigrations was never called');
+  return call[0];
+}
 beforeEach(() => {
   vi.resetModules();
   vi.stubEnv(
@@ -49,7 +54,7 @@ describe('WEB-044 prepared sign-in schema', () => {
       ssl: { rejectUnauthorized: true },
     });
     expect(query).toHaveBeenCalledWith(expect.stringContaining('pg_namespace'), [AUTH_DB_SCHEMA]);
-    expect(migrations.mock.calls[0][0].database).not.toHaveProperty('schemaName');
+    expect(firstMigrationOptions().database).not.toHaveProperty('schemaName');
     expect(migrate).toHaveBeenCalledOnce();
     expect((globalThis as Record<symbol, unknown>)[TABLES]).toBe(true);
   });
@@ -66,7 +71,7 @@ describe('WEB-044 prepared sign-in schema', () => {
     vi.stubEnv('PRECAST_DB_NAMESPACE', undefined);
     const { migrateAuthSchema, AUTH_DB_SCHEMA } = await import('../app/lib/auth');
     await migrateAuthSchema();
-    expect(migrations.mock.calls[0][0].database.schemaName).toBe(AUTH_DB_SCHEMA);
+    expect(firstMigrationOptions().database.schemaName).toBe(AUTH_DB_SCHEMA);
     expect(migrate).toHaveBeenCalledOnce();
   });
 });

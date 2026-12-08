@@ -55,7 +55,8 @@ test('E2E-018 PDF-derived product, persistent CRUD, account isolation and real s
   const record = data.records.find((r: { data: { title: string } }) => r.data.title === title);
   expect(record.id).toBeTruthy();
 
-  const other = await browser.newContext({ baseURL: process.env.PRD_E2E_BASE_URL });
+  const baseURL = process.env.PRD_E2E_BASE_URL;
+  const other = await browser.newContext(baseURL === undefined ? {} : { baseURL });
   try {
     const otherPage = await other.newPage();
     await createAccount(otherPage);

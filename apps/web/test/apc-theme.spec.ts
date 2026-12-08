@@ -31,23 +31,24 @@ const tokens = JSON.parse(
 /** The declaration block for one theme. */
 function blockFor(id: string): string {
   const hit = css.match(new RegExp(`\\[data-apc-theme='${id}'\\][^{]*\\{([^}]*)\\}`));
-  expect(hit, `apc-themes.css must define a block for "${id}"`).not.toBeNull();
-  return hit![1];
+  const body = hit?.[1];
+  if (body === undefined) throw new Error(`apc-themes.css must define a block for "${id}"`);
+  return body;
 }
 
 function declaration(id: string, prop: string): string | null {
   return (
     blockFor(id)
       .match(new RegExp(`${prop}:\\s*([^;]+);`))?.[1]
-      .trim() ?? null
+      ?.trim() ?? null
   );
 }
 
 /** Split `light-dark(a, b)` into its branches; a plain value is used for both. */
 function branches(value: string): { light: string; dark: string } {
-  const hit = value.match(/^light-dark\(\s*([^,]+),\s*(.+)\)$/);
-  return hit
-    ? { light: hit[1].trim(), dark: hit[2].trim() }
+  const [, light, dark] = value.match(/^light-dark\(\s*([^,]+),\s*(.+)\)$/) ?? [];
+  return light !== undefined && dark !== undefined
+    ? { light: light.trim(), dark: dark.trim() }
     : { light: value.trim(), dark: value.trim() };
 }
 
@@ -64,12 +65,12 @@ function relativeLuminance(hex: string): number {
     const s = v / 255;
     return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
   };
-  const [r, g, b] = [0, 2, 4].map((i) => channel(parseInt(full.slice(i, i + 2), 16)));
+  const [r = 0, g = 0, b = 0] = [0, 2, 4].map((i) => channel(parseInt(full.slice(i, i + 2), 16)));
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
 function contrast(a: string, b: string): number {
-  const [x, y] = [relativeLuminance(a), relativeLuminance(b)].sort((m, n) => n - m);
+  const [x = 0, y = 0] = [relativeLuminance(a), relativeLuminance(b)].sort((m, n) => n - m);
   return (x + 0.05) / (y + 0.05);
 }
 

@@ -44,7 +44,12 @@ function inRoom<T>(owner: string, room: string, fn: () => T, inboundText?: strin
     'platform-verified',
   ].join('.');
   return runWithRequestContext(
-    { onBehalfOf: owner, rayaUserDelegation: token, agentbaseChain: 'verified-chain', inboundText },
+    {
+      onBehalfOf: owner,
+      rayaUserDelegation: token,
+      agentbaseChain: 'verified-chain',
+      ...(inboundText === undefined ? {} : { inboundText }),
+    },
     fn,
   );
 }

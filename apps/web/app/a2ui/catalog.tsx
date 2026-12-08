@@ -60,7 +60,7 @@ function children(list: unknown, buildChild: Props<z.ZodTypeAny>['buildChild'], 
 /** Dispatch a press. `extractActionTarget` reads `name` and `context` straight off this object. */
 function press(
   context: Props<z.ZodTypeAny>['context'],
-  act: { name: string; value?: string },
+  act: { name: string; value?: string | undefined },
   extra: Record<string, unknown> = {},
 ) {
   return context.dispatchAction({
@@ -256,7 +256,7 @@ const Select = createComponentImplementation(
       <Selector
         label={props.placeholder ?? 'Choose'}
         isLabelHidden
-        placeholder={props.placeholder}
+        {...(props.placeholder === undefined ? {} : { placeholder: props.placeholder })}
         value={value}
         options={props.options.map((o) => ({ value: o.value, label: o.label }))}
         changeAction={(next) => {
@@ -302,7 +302,7 @@ const DatePicker = createComponentImplementation(
       <DateInput
         label="Date"
         isLabelHidden
-        value={value}
+        {...(value === undefined ? {} : { value })}
         changeAction={(next) => {
           setValue(next);
           if (next) return press(context, props.action, { selection: next });
@@ -339,7 +339,7 @@ const TextInputBlock = createComponentImplementation(
         isLabelHidden
         value={text}
         onChange={onChange}
-        placeholder={props.placeholder}
+        {...(props.placeholder === undefined ? {} : { placeholder: props.placeholder })}
         rows={3}
       />
     ) : (
@@ -348,7 +348,7 @@ const TextInputBlock = createComponentImplementation(
         isLabelHidden
         value={text}
         onChange={onChange}
-        placeholder={props.placeholder}
+        {...(props.placeholder === undefined ? {} : { placeholder: props.placeholder })}
       />
     );
     return (

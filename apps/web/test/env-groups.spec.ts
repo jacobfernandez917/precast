@@ -25,8 +25,8 @@ function parseGroups(): Map<string, Group | null> {
   for (const line of readFileSync(join(REPO_ROOT, '.env.example'), 'utf8').split('\n')) {
     const banner = /^# (SHARED|AGENTS|WEB): /.exec(line);
     if (banner) group = banner[1] as Group;
-    const v = /^#? ?([A-Z][A-Z0-9_]+)=/.exec(line);
-    if (v) vars.set(v[1], group);
+    const name = /^#? ?([A-Z][A-Z0-9_]+)=/.exec(line)?.[1];
+    if (name) vars.set(name, group);
   }
   return vars;
 }

@@ -176,8 +176,8 @@ describe('AGT-017 exporters are configured from the standard OTEL_* variables', 
         '/base/v1/metrics',
         '/exact/traces',
       ]);
-      expect(byPath['/base/v1/logs'].headers['content-type']).toBe('application/json');
-      expect(byPath['/exact/traces'].headers['content-type']).toBe('application/x-protobuf');
+      expect(byPath['/base/v1/logs']?.headers['content-type']).toBe('application/json');
+      expect(byPath['/exact/traces']?.headers['content-type']).toBe('application/x-protobuf');
     } finally {
       await rx.close();
     }
@@ -383,8 +383,8 @@ describe('AGT-022 shutdown and the per-call log', () => {
       'process.memory.usage',
       'v8js.memory.heap.used',
     ]);
-    expect(byName['process.memory.usage'][0].value).toBeGreaterThan(0);
-    expect(byName['process.cpu.utilization'].map((p) => p.attributes['cpu.mode']).sort()).toEqual([
+    expect(byName['process.memory.usage']?.[0]?.value).toBeGreaterThan(0);
+    expect(byName['process.cpu.utilization']?.map((p) => p.attributes['cpu.mode']).sort()).toEqual([
       'system',
       'user',
     ]);
@@ -395,7 +395,7 @@ describe('AGT-022 shutdown and the per-call log', () => {
     const emit = vi.fn();
     let t = 0;
     const mw = createTelemetryMiddleware(emit, () => (t += 250));
-    const c = { req: { path, method }, res: undefined as Response | undefined };
+    const c: { req: { path: string; method: string }; res?: Response } = { req: { path, method } };
     const next = async () => {
       if (status instanceof Error) throw status;
       c.res = new Response(null, { status });
@@ -415,12 +415,12 @@ describe('AGT-022 shutdown and the per-call log', () => {
 
     const refused = middlewareCall('/api/a2a/example-agent', 'POST', 401);
     await refused.run();
-    expect(refused.emit.mock.calls[0][1]).toBe('WARN');
+    expect(refused.emit.mock.calls[0]?.[1]).toBe('WARN');
 
     const crashed = middlewareCall('/api/a2a/example-agent', 'POST', new Error('boom'));
     await expect(crashed.run()).rejects.toThrow('boom');
-    expect(crashed.emit.mock.calls[0][1]).toBe('ERROR');
-    expect(crashed.emit.mock.calls[0][2]['http.response.status_code']).toBe(500);
+    expect(crashed.emit.mock.calls[0]?.[1]).toBe('ERROR');
+    expect(crashed.emit.mock.calls[0]?.[2]['http.response.status_code']).toBe(500);
   });
 
   it('leaves health checks and agent cards out', async () => {
@@ -428,7 +428,7 @@ describe('AGT-022 shutdown and the per-call log', () => {
       ['/api/agents', 'GET'],
       ['/api/.well-known/example-agent/agent-card.json', 'GET'],
       ['/api/a2a/example-agent', 'GET'],
-    ]) {
+    ] as const) {
       const call = middlewareCall(path, method, 200);
       await call.run();
       expect(call.emit).not.toHaveBeenCalled();

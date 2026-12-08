@@ -134,7 +134,10 @@ export class ProductComputerClient extends AgentBaseComputerClient {
     domain: string,
     pending?: Pending,
     savePending: (pending: Pending | null) => Promise<void> = async () => undefined,
-    observation: { hash?: string; remember?: (hash: string | null) => Promise<void> } = {},
+    observation: {
+      hash?: string | undefined;
+      remember?: (hash: string | null) => Promise<void>;
+    } = {},
     interactionMode: 'reviewed' | 'observe' = 'reviewed',
   ) {
     if (input.operation === 'continue') {

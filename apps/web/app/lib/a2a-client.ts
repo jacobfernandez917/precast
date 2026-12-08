@@ -155,9 +155,9 @@ interface CallOptions {
    * agents app reads it directly. Server-derived, never from the request body.
    */
   onBehalfOf?: string;
-  signal?: AbortSignal;
+  signal?: AbortSignal | undefined;
   /** Cumulative text from validated A2A artifact deltas; no transport metadata. */
-  onText?: (text: string) => void;
+  onText?: ((text: string) => void) | undefined;
 }
 
 /**
@@ -324,7 +324,7 @@ async function postJsonRpc(
       method: 'POST',
       headers,
       body: JSON.stringify(body),
-      signal,
+      signal: signal ?? null,
     });
   } catch (err) {
     const e = err as Error;
@@ -562,8 +562,9 @@ function extractText(result?: RpcResult): string | null {
 
     const history = result.history ?? [];
     for (let i = history.length - 1; i >= 0; i--) {
-      if (history[i]?.role === 'agent') {
-        const ht = partsToText(history[i].parts);
+      const entry = history[i];
+      if (entry?.role === 'agent') {
+        const ht = partsToText(entry.parts);
         if (ht) return ht;
       }
     }

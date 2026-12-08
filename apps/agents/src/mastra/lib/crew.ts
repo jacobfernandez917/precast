@@ -67,8 +67,9 @@ export function defineCrew(opts: DefineCrewOptions): Crew {
   }
 
   // N=1 → transparent pass-through: the sole member IS the front door.
-  if (members.length === 1) {
-    return { orchestrator: members[0], members, isActive: false };
+  const sole = members[0];
+  if (members.length === 1 && sole) {
+    return { orchestrator: sole, members, isActive: false };
   }
 
   const byId: Record<string, Agent> = {};

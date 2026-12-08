@@ -465,7 +465,8 @@ export async function resolveSubscribedServer(
     ? servers.map((s) => `${s.slug} ("${s.title}")`).join(', ')
     : '(none — this agent has no MCP subscriptions)';
 
-  if (hits.length === 0) {
+  const only = hits[0];
+  if (!only) {
     throw new Error(`No subscribed AgentBase MCP server has ${wanted}. Subscribed: ${inventory}.`);
   }
   if (hits.length > 1) {
@@ -475,7 +476,6 @@ export async function resolveSubscribedServer(
     );
   }
 
-  const only = hits[0];
   // `url` is API-relative (`/proxy/mcp/org/slug/mcp`) while `base` already ends
   // at `/proxy/mcp` — so build from org/slug rather than concatenating the two,
   // which would double the prefix.

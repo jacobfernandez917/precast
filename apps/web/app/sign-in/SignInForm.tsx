@@ -83,7 +83,7 @@ export function SignInForm({ withOrganisationSignIn }: { withOrganisationSignIn:
           type="password"
           value={password}
           onChange={setPassword}
-          description={mode === 'create' ? 'At least 8 characters.' : undefined}
+          {...(mode === 'create' ? { description: 'At least 8 characters.' } : {})}
           isRequired
         />
 

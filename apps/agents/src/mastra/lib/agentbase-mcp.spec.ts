@@ -321,6 +321,7 @@ describe('OBO — the subject reaches the MCP call', () => {
         >;
       };
       const server = Object.values(cfg.servers)[0];
+      if (!server) throw new Error('no MCP server was configured');
       const spy = globalThis.fetch as unknown as { mock: { calls: unknown[][] } };
       const before = spy.mock.calls.length;
       await server.fetch('https://api.agentbase.test/proxy/mcp/acme/slack-mcp/mcp', {

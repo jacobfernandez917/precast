@@ -106,8 +106,8 @@ describe('generated-agent Computer isolation', () => {
       purpose: 'Check a new hire’s status in the HR portal.',
     }) as Record<string, { id: string; description: string }>;
     expect(Object.keys(tools)).toEqual(['productComputer']);
-    expect(tools.productComputer.id).toBe('product-computer');
-    expect(tools.productComputer.description).toContain('owner’s approval');
+    expect(tools.productComputer?.id).toBe('product-computer');
+    expect(tools.productComputer?.description).toContain('owner’s approval');
     expect(() =>
       createComputerTools('chiron', {
         domains: ['*.example.com'],

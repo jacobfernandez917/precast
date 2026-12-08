@@ -40,7 +40,9 @@ function check(raw: string, fd: string | undefined = '3', services = 'hannibal-g
     // Any filesystem write, network, service or process-spawn attempt fails.
     return { readSync };
   });
-  runInNewContext(command.argv[1], {
+  const script = command.argv[1];
+  if (script === undefined) throw new Error('the preflight command carries no script');
+  runInNewContext(script, {
     require,
     Buffer,
     process: {
@@ -52,7 +54,7 @@ function check(raw: string, fd: string | undefined = '3', services = 'hannibal-g
   expect(output).toHaveBeenCalledTimes(1);
   expect(JSON.stringify(output.mock.calls)).not.toContain(grant.clientSecret);
   expect(JSON.stringify(command)).not.toContain(grant.clientSecret);
-  return { status: setupPreflightStatus.parse(output.mock.calls[0][0]), readSync };
+  return { status: setupPreflightStatus.parse(output.mock.calls[0]?.[0]), readSync };
 }
 
 describe('AGT-048 read-only setup descriptor preflight', () => {

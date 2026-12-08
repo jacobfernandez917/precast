@@ -64,7 +64,7 @@ test.describe('rich chat baseline', () => {
     await expect(page.getByRole('heading', { name: 'Release notes', level: 3 })).toBeVisible();
     expect(posts).toHaveLength(1);
     expect(posts[0]).toMatchObject({ text: '**Important**' });
-    expect(String(posts[0].text)).not.toContain('<strong>');
+    expect(String(posts[0]?.text)).not.toContain('<strong>');
 
     await expect(editor).toBeEmpty();
     await expect(editor).toHaveAttribute('placeholder', 'Type a message for the agent...');

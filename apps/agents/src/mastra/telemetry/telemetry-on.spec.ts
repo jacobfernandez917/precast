@@ -169,7 +169,9 @@ describe('AGT-020 the inbound traceparent continues through the crew hop and ont
   });
 
   it('carries OTEL_SERVICE_NAME and OTEL_RESOURCE_ATTRIBUTES on what it exports', async () => {
-    const resource = spans.getFinishedSpans()[0].resource;
+    const first = spans.getFinishedSpans()[0];
+    if (!first) throw new Error('no span was exported');
+    const resource = first.resource;
     await resource.waitForAsyncAttributes?.();
     expect(resource.attributes['service.name']).toBe('agent-example-agent');
     expect(resource.attributes['agentbase.org']).toBe('org-1');
@@ -219,7 +221,7 @@ describe('AGT-021 nothing sensitive leaves in span attributes, events or status'
       'ai.usage.promptTokens': 12,
     });
     expect(ai?.status).toEqual({ code: 2 });
-    expect(ai?.events[0].attributes).toEqual({ 'exception.type': 'Error' });
+    expect(ai?.events[0]?.attributes).toEqual({ 'exception.type': 'Error' });
 
     const client = spans.getFinishedSpans().find((s) => s.kind === 2);
     const url = String(client?.attributes['url.full'] ?? '');
