@@ -122,6 +122,36 @@ says so** — silence means the entry is incomplete, not that there's nothing to
   **Verify.** The command(s) that prove the upgrade landed.
 -->
 
+## Unreleased: a notch shows when the web app uses the local agents
+
+**What changed.** While the web app calls the agents app on this computer (`PRECAST_LOCAL_AGENTS=1`,
+or the older `ENABLE_AGENTBASE=0`), every page shows an amber **Local agents** notch fixed at the
+top centre, like a mobile app's debug ribbon, with a one-line explanation on hover. Through
+AgentBase it renders nothing, so a hosted app carries no trace of it. It reads the switch on every
+request rather than at build time, and is coloured by theme roles only, so it holds in all seven
+APC themes and in dark mode. Vitest now compiles JSX with the automatic runtime, as Next does, so
+components can be rendered in unit tests.
+
+**Handled by `pnpm precast:update`.** None. The change is under `apps/`.
+
+**Manual steps.**
+
+1. Copy `apps/web/app/LocalAgentsNotch.tsx`.
+2. In `apps/web/app/layout.tsx`, import it and render `<LocalAgentsNotch />` as the first child of
+   `<Providers>`.
+3. In `apps/web/vitest.config.ts`, add `esbuild: { jsx: 'automatic' }` to the config.
+4. Copy `apps/web/test/local-agents-notch.spec.ts` and `apps/web/e2e/local-agents-notch.spec.ts`.
+
+**Advisory files touched.** None.
+
+**Verify.**
+
+```bash
+pnpm --filter @precast/web test -- local-agents-notch.spec.ts
+PRECAST_LOCAL_AGENTS=1 pnpm --filter @precast/web test:e2e -- local-agents-notch.spec.ts
+PRECAST_LOCAL_AGENTS=0 pnpm --filter @precast/web test:e2e -- local-agents-notch.spec.ts
+```
+
 ## Unreleased: agents can hand work to another agent in a Raya team
 
 **What changed.** A Raya team can turn on **Only explicit handoffs ask an agent**. There, an

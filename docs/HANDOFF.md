@@ -157,7 +157,7 @@ apps/agents/src/mastra/lib/storage.ts ← getMastraStore() — the single shared
 apps/agents/src/mastra/lib/memory.ts  ← createAgentMemory() — Memory config + why semanticRecall is off
 apps/agents/src/mastra/tools/     ← example-tool.ts (+ .spec.ts) — neutral placeholder
 apps/agents/Dockerfile            ← multi-stage build of the Mastra .mastra/output bundle
-apps/web/app/                ← layout.tsx, providers.tsx, page.tsx, AgentChat.tsx, RichTextComposer.tsx, globals.css
+apps/web/app/                ← layout.tsx, providers.tsx, page.tsx, AgentChat.tsx, RichTextComposer.tsx, LocalAgentsNotch.tsx, globals.css
 apps/web/app/lib/composer-markdown.ts ← Tiptap JSON to Markdown-only A2A boundary
 apps/web/app/lib/a2a-client.ts ← server-only callAgent() (A2A; sends contextId + metadata.resourceId)
 apps/web/app/lib/agent-context.ts ← resolveAgentContext() — server-derived resourceId/threadId (multi-tenancy boundary)
