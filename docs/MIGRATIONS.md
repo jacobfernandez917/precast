@@ -152,6 +152,23 @@ ignores the part in a team with the setting off. See INTEGRATION_AGENTBASE.md §
 **Verify.** `pnpm --filter @precast/agents exec vitest run src/mastra/middleware/handoff.spec.ts
 src/mastra/handoff.integration.spec.ts` (AGT-053, AGT-054).
 
+## Unreleased: `pnpm bootstrap` strips variables Precast no longer reads
+**What changed.** `scripts/retired-env.mjs` lists the variables earlier releases stopped
+reading: the vendor model keys and `DEFAULT_LLM_MODEL` (v0.10.0), and the Compose and local
+Keycloak settings `AGENTS_HOST_PORT`, `WEB_HOST_PORT`, `COMPOSE_PROFILES` and `KEYCLOAK_*`
+(v0.11.0). `pnpm bootstrap` already writes a new `.env` from the clean template; when it keeps an
+existing `.env` instead (a re-run, or one made by hand), it now removes those lines and says
+which. Comments and every other value stay as they were, and the file stays owner-only.
+`ENABLE_AGENTBASE` is still read as a deprecated alias, so it is kept. CLAUDE.md §4.4 now says to
+add a variable to that list whenever one is retired.
+**Handled by `pnpm precast:update`.** `scripts/retired-env.mjs` (new), `scripts/bootstrap.mjs`,
+`CLAUDE.md`, `precast.manifest.json`.
+1. Optional: clean your own `.env` the same way:
+   `node -e "import('./scripts/retired-env.mjs').then(m => console.log(m.dropRetiredEnvFile('.env')))"`
+   prints what it removed.
+**Advisory files touched.** `apps/web/test/retired-env.spec.ts` (new): copy it.
+**Verify.** `pnpm --filter @precast/web test -- retired-env.spec.ts`.
+
 ## Unreleased: `.env` grouped by the app that reads each variable
 
 **What changed.** `.env.example` is now in three groups, in this order: **SHARED** (read by both

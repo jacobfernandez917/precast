@@ -70,6 +70,7 @@ import { fileURLToPath } from 'node:url';
 import { pickConsecutivePorts, PORT_RANGE } from './set-ports.mjs';
 import { stampLock, readManifest } from './precast-lock.mjs';
 import { ensureLocalSecrets, restrictEnvFile } from './local-secrets.mjs';
+import { dropRetiredEnvFile } from './retired-env.mjs';
 import { createPrompt } from './connect-agentbase.mjs';
 import { APC_THEMES, DEFAULT_THEME } from './build-apc-theme.mjs';
 import { THEME_IDS, setTheme } from './set-theme.mjs';
@@ -641,6 +642,10 @@ async function main() {
   // an instruction to copy one — this is the gap that let an unconfigured LLM
   // provider go unnoticed until a chat actually failed.
   const envCreated = copyEnvFile();
+  // An existing .env is kept, so take out what Precast no longer reads (scripts/retired-env.mjs).
+  const retired = envCreated ? [] : dropRetiredEnvFile(join(rootDir, '.env'));
+  if (retired.length)
+    console.log(`\nRemoved from .env (nothing reads them): ${retired.join(', ')}.`);
   if (envCreated) {
     const minted = ensureLocalSecrets(join(rootDir, '.env'));
     if (minted.length) console.log(`\nWrote into .env: ${minted.join(', ')}.`);

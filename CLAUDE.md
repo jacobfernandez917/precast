@@ -240,6 +240,7 @@ HANDOFF.md is a snapshot; PROGRESS.md is the long-form ledger. On disagreement a
 - All secrets in environment variables, never in code.
 - `.env.example` is the source of truth for env var schema.
 - **Grouped by the app that reads it.** `.env.example` (and the `.env` made from it) has three groups, in this order: **SHARED** (read by both apps: database, Redis, the AgentBase Application, `AGENT_API_TOKEN`, logging), **AGENTS** (read only by `apps/agents`) and **WEB** (read only by `apps/web`). Every new variable goes in the group of the app that reads it, under a `# ── Topic ──` subheading; when a variable starts or stops being read by an app, move it. Enforced by `apps/web/test/env-groups.spec.ts` (WEB-047).
+- **Retire a variable, don't just delete it.** When nothing reads a variable any more, remove it from `.env.example` **and** add it to `RETIRED_ENV` in `scripts/retired-env.mjs`, so `pnpm bootstrap` strips it from a `.env` it keeps and no new project carries it. A variable still read, even as a deprecated alias, stays out of that list. Enforced by `apps/web/test/retired-env.spec.ts` (WEB-049).
 - **Single root `.env`.** The repo uses ONE `.env` at the root — **never** create per-app `.env` files in `apps/agents` or `apps/web`. Local dev/start scripts load the root `.env` via `dotenv-cli` (`dotenv -e ../../.env -- …`); `pnpm poc` reads it and passes it to both apps; production supplies vars from the real environment. `.gitignore` ignores `.env` at any depth so a stray per-app file can't be committed.
 
 ### 4.5 Ports & local runs

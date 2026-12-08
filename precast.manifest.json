@@ -47,6 +47,7 @@
     "apps/web/test/package-image.spec.ts",
     "apps/web/test/ports.spec.ts",
     "apps/web/test/rename-project.spec.ts",
+    "apps/web/test/retired-env.spec.ts",
     "apps/web/test/repo-hygiene.spec.ts",
     "package.json",
     "packages/shared/src/database.ts",
