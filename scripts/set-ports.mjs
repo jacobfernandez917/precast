@@ -63,7 +63,8 @@ export function isPortFree(port) {
  * no free block at all after a generous number of attempts (effectively never).
  */
 export async function pickConsecutivePorts(count = STACK_SIZE, attempts = 200) {
-  const span = PORT_RANGE.max - PORT_RANGE.min + 1;
+  // Every port of the block stays inside the range, not only the first.
+  const span = PORT_RANGE.max - PORT_RANGE.min - count + 2;
   for (let i = 0; i < attempts; i++) {
     const base = PORT_RANGE.min + Math.floor(Math.random() * span);
     const block = Array.from({ length: count }, (_, k) => base + k);

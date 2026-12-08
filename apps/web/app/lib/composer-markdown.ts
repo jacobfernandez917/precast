@@ -17,7 +17,8 @@ export interface ComposerNode {
   content?: readonly ComposerNode[] | undefined;
 }
 
-const MARKDOWN_PUNCTUATION = /([\\`*_[\]{}#+><|])/g;
+// `~` opens a fence or strikethrough and `&` an entity (`&amp;`), so both are escaped too.
+const MARKDOWN_PUNCTUATION = /([\\`*_[\]{}#+><|~&])/g;
 
 function escapeMarkdownText(value: string): string {
   return value.replace(MARKDOWN_PUNCTUATION, '\\$1');
@@ -112,9 +113,15 @@ function serializeBlock(node: ComposerNode, depth = 0): string {
     case 'paragraph': {
       const value = serializeInline(node.content);
       return value.replace(
-        /^(\s*)(?:(\d+)\.|([-+]))(?=\s)/,
-        (_match, whitespace: string, number: string | undefined, bullet: string | undefined) =>
-          number ? `${whitespace}${number}\\.` : `${whitespace}\\${bullet}`,
+        // A list marker (`- `, `+ `, `1. `, `1) `) or a `---` rule would stop being text.
+        /^(\s*)(?:(\d+)([.)])(?=\s|$)|([-+])(?=[\s-]|$))/,
+        (
+          _match,
+          whitespace: string,
+          number: string | undefined,
+          delimiter: string | undefined,
+          bullet: string | undefined,
+        ) => (number ? `${whitespace}${number}\\${delimiter}` : `${whitespace}\\${bullet}`),
       );
     }
     case 'heading': {

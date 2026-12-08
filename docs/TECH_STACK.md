@@ -148,32 +148,33 @@ lives in `src/mastra/` (`index.ts` instance, `agents/`, `tools/`). ESM, no decor
 
 ## 3. Web (`apps/web/`)
 
-| Dependency                      | Version    | Purpose                                                                                                             |
-| ------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------- |
-| next                            | ^16        | Next.js framework (App Router)                                                                                      |
-| react / react-dom               | ^19        | UI runtime                                                                                                          |
-| @astryxdesign/core              | ^0.7.4     | Astryx design system components + tokens                                                                            |
-| @astryxdesign/theme-neutral     | ^0.7.4     | Astryx theme (CSS custom properties + theme object)                                                                 |
-| @astryxdesign/cli               | ^0.7.4     | Astryx CLI (`astryx component`, docs, templates)                                                                    |
-| @a2ui/react                     | 0.14.0     | A2UI v0.9 surface renderer; `app/a2ui/catalog.tsx` implements `raya.blocks.v1` on Astryx. Pinned exact: 0.x preview |
-| @a2ui/web_core                  | 0.14.0     | A2UI message processor, catalog model and validation (peer of `@a2ui/react`)                                        |
-| @precast/a2ui                   | workspace  | Catalog id, client capabilities, reply and press readers                                                            |
-| @tiptap/react                   | ^3.34      | React bindings for the rich chat composer; initialized client-side after hydration                                  |
-| @tiptap/pm                      | ^3.34      | Required ProseMirror runtime for Tiptap                                                                             |
-| @tiptap/starter-kit             | ^3.34      | Paragraphs, inline marks, lists and standard editor behavior                                                        |
-| @tiptap/extension-placeholder   | ^3.34      | Accessible empty-composer prompt                                                                                    |
-| zod                             | ^3         | Catalog component schemas                                                                                           |
-| tailwindcss                     | ^4         | Utility classes for layout/spacing                                                                                  |
-| @tailwindcss/postcss            | ^4         | Tailwind v4 PostCSS plugin                                                                                          |
-| postcss                         | ^8         | PostCSS (Tailwind pipeline)                                                                                         |
-| @types/react / @types/react-dom | ^19        | React type definitions                                                                                              |
-| better-auth                     | ^1.7       | Sign-in inside the web app (`app/lib/auth.ts`, `/api/auth/*`); tables created at startup by `instrumentation.ts`    |
-| kysely / pg                     | ^0.29 / ^8 | Better Auth's Postgres dialect and driver                                                                           |
-| pino / pino-pretty              | ^9 / ^13   | Structured server logs; pretty-printed in development                                                               |
-| @types/pg                       | ^8         | Types for the `pg` driver                                                                                           |
-| eslint                          | ^10        | Lint, from the shared root flat config                                                                              |
-| vitest                          | ^2         | Unit and fitness-guard specs in `apps/web/test/`                                                                    |
-| @playwright/test                | ^1         | Browser specs in `apps/web/e2e/` (`pnpm test:e2e`)                                                                  |
+| Dependency                            | Version    | Purpose                                                                                                             |
+| ------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------- |
+| next                                  | ^16        | Next.js framework (App Router)                                                                                      |
+| react / react-dom                     | ^19        | UI runtime                                                                                                          |
+| @astryxdesign/core                    | ^0.7.4     | Astryx design system components + tokens                                                                            |
+| @astryxdesign/theme-neutral           | ^0.7.4     | Astryx theme (CSS custom properties + theme object)                                                                 |
+| @astryxdesign/cli                     | ^0.7.4     | Astryx CLI (`astryx component`, docs, templates)                                                                    |
+| @a2ui/react                           | 0.14.0     | A2UI v0.9 surface renderer; `app/a2ui/catalog.tsx` implements `raya.blocks.v1` on Astryx. Pinned exact: 0.x preview |
+| @a2ui/web_core                        | 0.14.0     | A2UI message processor, catalog model and validation (peer of `@a2ui/react`)                                        |
+| @precast/a2ui                         | workspace  | Catalog id, client capabilities, reply and press readers                                                            |
+| @tiptap/react                         | ^3.34      | React bindings for the rich chat composer; initialized client-side after hydration                                  |
+| @tiptap/pm                            | ^3.34      | Required ProseMirror runtime for Tiptap                                                                             |
+| @tiptap/starter-kit                   | ^3.34      | Paragraphs, inline marks, lists and standard editor behavior                                                        |
+| @tiptap/extension-placeholder         | ^3.34      | Accessible empty-composer prompt                                                                                    |
+| zod                                   | ^3         | Catalog component schemas                                                                                           |
+| tailwindcss                           | ^4         | Utility classes for layout/spacing                                                                                  |
+| @tailwindcss/postcss                  | ^4         | Tailwind v4 PostCSS plugin                                                                                          |
+| postcss                               | ^8         | PostCSS (Tailwind pipeline)                                                                                         |
+| @types/react / @types/react-dom       | ^19        | React type definitions                                                                                              |
+| better-auth                           | ^1.7       | Sign-in inside the web app (`app/lib/auth.ts`, `/api/auth/*`); tables created at startup by `instrumentation.ts`    |
+| kysely / pg                           | ^0.29 / ^8 | Better Auth's Postgres dialect and driver                                                                           |
+| pino / pino-pretty                    | ^9 / ^13   | Structured server logs; pretty-printed in development                                                               |
+| @types/pg                             | ^8         | Types for the `pg` driver                                                                                           |
+| eslint                                | ^10        | Lint, from the shared root flat config                                                                              |
+| vitest                                | ^2         | Unit and fitness-guard specs in `apps/web/test/`                                                                    |
+| @playwright/test                      | ^1         | Browser specs in `apps/web/e2e/` (`pnpm test:e2e`)                                                                  |
+| fast-check / mdast-util-from-markdown | ^4 / ^2    | Property tests (WEB-055, WEB-056); the parser reads the composer's Markdown back                                    |
 
 > **Theme selection.** `pnpm bootstrap` asks which APC theme to ship; `pnpm set-theme <name>`
 > changes it. The choice is a single constant in `apps/web/app/theme/apc-theme.ts`, rendered
@@ -198,12 +199,13 @@ lives in `src/mastra/` (`index.ts` instance, `agents/`, `tools/`). ESM, no decor
 
 ## 4. Shared (`packages/shared/`)
 
-| Dependency  | Version | Purpose                           |
-| ----------- | ------- | --------------------------------- |
-| zod         | ^3      | Schema validation + env parsing   |
-| @types/node | ^24     | `process` types for env parser    |
-| typescript  | ^5.9    | Type definitions                  |
-| vitest      | ^2      | Unit specs (also `packages/a2ui`) |
+| Dependency  | Version | Purpose                                                   |
+| ----------- | ------- | --------------------------------------------------------- |
+| zod         | ^3      | Schema validation + env parsing                           |
+| @types/node | ^24     | `process` types for env parser                            |
+| typescript  | ^5.9    | Type definitions                                          |
+| vitest      | ^2      | Unit specs (also `packages/a2ui`)                         |
+| fast-check  | ^4      | Property tests for the database and env helpers (SHR-006) |
 
 > `packages/shared` compiles to **ESM** (NodeNext) so Mastra's bundler can
 > statically analyze its named exports; relative imports use `.js` extensions.
