@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /** The second stdout line `start-project-preview.mjs` prints: this start's random build id. */
-export const PREVIEW_BUILD_PREFIX = 'PRECAST_PREVIEW_BUILD:';
+const PREVIEW_BUILD_PREFIX = 'PRECAST_PREVIEW_BUILD:';
 
 export class PreviewCheckError extends Error {
   constructor(

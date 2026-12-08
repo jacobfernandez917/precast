@@ -57,6 +57,11 @@ jobs:
       # This is the check that was failing silently before v0.8.1.
       - name: Lint framework scripts
         run: pnpm exec eslint scripts/*.mjs
+      - name: Format
+        run: pnpm format:check
+      # Files, exports and dependencies nothing uses (knip.jsonc).
+      - name: Dead code
+        run: pnpm knip
 
   e2e:
     # Split out because it needs browsers (~250MB) that the verify job never

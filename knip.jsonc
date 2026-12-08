@@ -1,0 +1,18 @@
+// Dead code: files, exports and dependencies nothing uses (`pnpm knip`, run in CI and `pnpm verify`).
+// Mark an export a derived project is meant to use with a `@public` JSDoc tag instead of listing it here.
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "workspaces": {
+    ".": {
+      // Run by package scripts, the git hooks, the Claude hooks and each other (`node scripts/x.mjs`).
+      "entry": ["scripts/*.mjs"],
+      // lint-staged runs from .githooks/pre-commit through node_modules/.bin; preview-tunnel.mjs
+      // loads ssh2 with createRequire, which knip cannot follow.
+      "ignoreDependencies": ["lint-staged", "ssh2"],
+    },
+    "apps/web": {
+      // The `astryx` CLI people run for component docs and templates (`pnpm exec astryx`).
+      "ignoreDependencies": ["@astryxdesign/cli"],
+    },
+  },
+}

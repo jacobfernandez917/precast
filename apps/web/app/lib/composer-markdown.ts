@@ -3,7 +3,7 @@
  * Keep that boundary explicit: serialize the editor's supported rich-text
  * structure to Markdown so formatting reaches the agent without sending HTML.
  */
-export interface ComposerMark {
+interface ComposerMark {
   type?: string;
   attrs?: Record<string, unknown>;
 }

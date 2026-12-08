@@ -9,6 +9,7 @@
     ".githooks/**",
     ".gitignore",
     ".lintstagedrc.json",
+    "knip.jsonc",
     ".nvmrc",
     ".prettierignore",
     ".prettierrc",

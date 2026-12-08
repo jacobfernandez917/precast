@@ -252,7 +252,10 @@ describe('T349 a PRD is the brief only for the project it was read for', () => {
         projectName: 't344-plain-notes',
         useDefaults: true,
       });
-      expect(result).toMatchObject({ state: 'ready', execution: { projectName: 't344-plain-notes' } });
+      expect(result).toMatchObject({
+        state: 'ready',
+        execution: { projectName: 't344-plain-notes' },
+      });
       expect(result.state === 'ready' && result.execution.prdId).toBeFalsy();
       expect(loadPrdDraft).not.toHaveBeenCalled();
     } finally {
@@ -297,9 +300,11 @@ describe('T349 a PRD is the brief only for the project it was read for', () => {
   it('T349-004 a PRD build that is ready binds its draft to that project', async () => {
     vi.mocked(bindPrdDraft).mockClear();
     vi.mocked(loadPrdDraft).mockResolvedValue({ id: prdId, analysis } as never);
-    expect(await prepareScaffoldWithPrd({ prdId, projectName: 't344-prd-expenses' })).toMatchObject({
-      state: 'ready',
-    });
+    expect(await prepareScaffoldWithPrd({ prdId, projectName: 't344-prd-expenses' })).toMatchObject(
+      {
+        state: 'ready',
+      },
+    );
     expect(bindPrdDraft).toHaveBeenCalledWith(prdId, 't344-prd-expenses');
   });
 });

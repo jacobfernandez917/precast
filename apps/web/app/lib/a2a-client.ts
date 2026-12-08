@@ -114,6 +114,8 @@ export interface AgentReply {
 /**
  * What the route sends the browser. No `raw` (see above); the conversation id to
  * send on the next turn travels with failures too, so a retry stays in thread.
+ *
+ * @public for a project's own client code
  */
 export type AgentRouteBody =
   | {
@@ -169,7 +171,11 @@ export function isLocalAgents(): boolean {
   return process.env.ENABLE_AGENTBASE === '0';
 }
 
-/** True when calls go through the AgentBase proxy (the default). */
+/**
+ * True when calls go through the AgentBase proxy (the default).
+ *
+ * @public for a project's own pages
+ */
 export function isAgentBaseEnabled(): boolean {
   return !isLocalAgents();
 }

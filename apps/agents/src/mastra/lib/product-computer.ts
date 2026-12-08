@@ -341,7 +341,7 @@ export function approvedBrowserUrl(url: string | undefined, domains: string[]): 
 }
 
 /** What a product agent may do on the member's Computer: exact domains, sign-ins, interaction mode, purpose. */
-export type ComputerCapability = NonNullable<PrdCapabilities['computer']>;
+type ComputerCapability = NonNullable<PrdCapabilities['computer']>;
 
 /** The browser tool for a PRD-built product assistant, from its blueprint (none when it asks for no Computer). */
 export function createProductComputerTools(

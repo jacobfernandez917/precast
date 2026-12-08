@@ -71,7 +71,7 @@ export function buildThreadId(resourceId: string, conversationId: string): strin
 }
 
 /** The memory scope for a signed-in person. */
-export function resourceIdFor(user: { id: string }): string {
+function resourceIdFor(user: { id: string }): string {
   return `account-${user.id}`;
 }
 

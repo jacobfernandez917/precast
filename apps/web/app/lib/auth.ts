@@ -50,7 +50,7 @@ export function signInStatus(): SignInStatus {
   if (tables.get() === false) return 'database-error';
   return tables.get() ? 'ready' : 'starting';
 }
-export const OIDC_PROVIDER_ID = 'oidc';
+const OIDC_PROVIDER_ID = 'oidc';
 
 const read = (key: string): string | undefined => process.env[key]?.trim() || undefined;
 

@@ -109,9 +109,14 @@ describe('generated-agent Computer isolation', () => {
     expect(tools.productComputer.id).toBe('product-computer');
     expect(tools.productComputer.description).toContain('owner’s approval');
     expect(() =>
-      createComputerTools('chiron', { domains: ['*.example.com'], purpose: 'Wildcards are refused.' }),
+      createComputerTools('chiron', {
+        domains: ['*.example.com'],
+        purpose: 'Wildcards are refused.',
+      }),
     ).toThrow();
-    expect(() => createComputerTools('chiron', { domains: ['hr.example.com'], purpose: 'x' })).toThrow();
+    expect(() =>
+      createComputerTools('chiron', { domains: ['hr.example.com'], purpose: 'x' }),
+    ).toThrow();
   });
   it('accepts only declared exact HTTPS domains without embedded credentials or other ports', () => {
     expect(

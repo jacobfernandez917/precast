@@ -277,18 +277,19 @@ Postgres/Redis run on your remote/managed provider — their ports are part of t
 
 ### Workspace tooling (root `package.json`)
 
-| Dependency             | Version | Purpose                                                                 |
-| ---------------------- | ------- | ----------------------------------------------------------------------- |
-| turbo                  | ^2      | Runs each package's build, lint, typecheck and test in dependency order |
-| typescript             | ^5.9    | Workspace typecheck (`pnpm verify:poc`)                                 |
-| eslint / @eslint/js    | ^10     | Flat config in `eslint.config.js`                                       |
-| typescript-eslint      | ^8      | TypeScript rules and parser for ESLint                                  |
-| eslint-config-prettier | ^10     | Turns off the ESLint rules Prettier owns                                |
-| prettier               | ^3      | Formatting (`pnpm format`)                                              |
-| lint-staged            | ^17     | Lints and formats staged files from `.githooks/pre-commit`              |
-| dotenv-cli             | ^11     | Loads the root `.env` for the dev scripts                               |
-| pg                     | ^8      | `pnpm db:provision` (`scripts/provision-db.mjs`)                        |
-| ssh2                   | 1.17.0  | Public preview tunnel (`scripts/preview-tunnel.mjs`), pinned exactly    |
+| Dependency             | Version | Purpose                                                                  |
+| ---------------------- | ------- | ------------------------------------------------------------------------ |
+| turbo                  | ^2      | Runs each package's build, lint, typecheck and test in dependency order  |
+| typescript             | ^5.9    | Workspace typecheck (`pnpm verify:poc`)                                  |
+| eslint / @eslint/js    | ^10     | Flat config in `eslint.config.js`                                        |
+| typescript-eslint      | ^8      | TypeScript rules and parser for ESLint                                   |
+| eslint-config-prettier | ^10     | Turns off the ESLint rules Prettier owns                                 |
+| knip                   | ^6      | Files, exports and dependencies nothing uses (`pnpm knip`, `knip.jsonc`) |
+| prettier               | ^3      | Formatting (`pnpm format`)                                               |
+| lint-staged            | ^17     | Lints and formats staged files from `.githooks/pre-commit`               |
+| dotenv-cli             | ^11     | Loads the root `.env` for the dev scripts                                |
+| pg                     | ^8      | `pnpm db:provision` (`scripts/provision-db.mjs`)                         |
+| ssh2                   | 1.17.0  | Public preview tunnel (`scripts/preview-tunnel.mjs`), pinned exactly     |
 
 > Every direct dependency of every workspace package is a row in one of these tables, with
 > the major version the manifests install; `apps/web/test/tech-stack.spec.ts` (WEB-052) fails

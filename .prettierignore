@@ -15,3 +15,6 @@ apps/web/app/theme/apc-themes.css
 
 # Pinned by sha256 (packages/a2ui, SHR-002): reformatting it breaks the digest Raya and AgentBase share.
 packages/a2ui/catalog/
+
+# Vendored verbatim from the APC Claude Design project; a re-import saves over it (DESIGN_SYSTEM_APC.md).
+apps/web/app/theme/apc.tokens.json

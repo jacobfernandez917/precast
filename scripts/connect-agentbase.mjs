@@ -38,7 +38,7 @@ export const FIELDS = [
     env: 'AGENTBASE_TOKEN_URL',
     flag: 'agentbase-token-url',
     prompt:
-      'Token URL (on the Application\'s Precast tab in AgentBase Studio; ends in /protocol/openid-connect/token)',
+      "Token URL (on the Application's Precast tab in AgentBase Studio; ends in /protocol/openid-connect/token)",
   },
   { env: 'AGENTBASE_CLIENT_ID', flag: 'agentbase-client-id', prompt: 'Application client id' },
   {

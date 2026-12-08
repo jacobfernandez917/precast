@@ -23,7 +23,7 @@ export const HAND_OFF_TOOL = 'hand_off';
 export const MAX_HANDOFFS = 5;
 
 /** Raya's limit on one request. */
-export const MAX_HANDOFF_REQUEST_CHARS = 4000;
+const MAX_HANDOFF_REQUEST_CHARS = 4000;
 
 export const handOffInput = z.object({
   to: z

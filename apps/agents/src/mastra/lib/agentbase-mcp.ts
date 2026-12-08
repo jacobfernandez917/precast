@@ -77,7 +77,7 @@ const AUTH_ERROR_MARKERS = [
  * `seen` guards against a cause cycle — a self-referencing `cause` would
  * otherwise hang the boot, which would be a worse bug than the one this fixes.
  */
-export function isMcpAuthError(error: unknown): boolean {
+function isMcpAuthError(error: unknown): boolean {
   const seen = new Set<unknown>();
   let current: unknown = error;
   while (current && !seen.has(current)) {

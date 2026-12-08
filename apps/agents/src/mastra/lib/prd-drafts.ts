@@ -17,7 +17,7 @@ export const prdAnalysisSchema = z
     unsupportedRequirements: z.array(z.string().min(1).max(1000)).max(20),
   })
   .strict();
-export type PrdAnalysis = z.infer<typeof prdAnalysisSchema>;
+type PrdAnalysis = z.infer<typeof prdAnalysisSchema>;
 export interface PrdDraft {
   id: string;
   sourceName: string;
@@ -141,7 +141,7 @@ export function readCurrentPrd(name?: string) {
   return attachedPrd(currentInboundText(), name);
 }
 
-export function hasCurrentPrdAttachment(): boolean {
+function hasCurrentPrdAttachment(): boolean {
   const text = currentInboundText();
   const current = text.slice(Math.max(0, text.lastIndexOf('\n[Request from ')));
   return /^\[Attached: [^\n]*\.pdf\b/im.test(current);

@@ -30,7 +30,7 @@ import { log } from './logger';
  */
 
 /** One resolved agent: where it lives on AgentBase, and how to call it. */
-export interface AgentRoute {
+interface AgentRoute {
   /** Publisher org slug — the `:org` segment. */
   org: string;
   /** AgentBase's slug for the agent — the `:agent` segment. */

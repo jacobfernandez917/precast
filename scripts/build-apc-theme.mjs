@@ -56,7 +56,13 @@ const OUT = join(rootDir, 'apps/web/app/theme/apc-themes.css');
 export const APC_THEMES = [
   { id: 'stockholm', label: 'Stockholm', prefix: 'sl', tokens: 'stockholm' },
   { id: 'prague', label: 'Prague', prefix: 'pr', tokens: 'prague' },
-  { id: 'arctic', label: 'Arctic Night 2.0', prefix: 'a2', tokens: 'arctic2', typography: 'arctic' },
+  {
+    id: 'arctic',
+    label: 'Arctic Night 2.0',
+    prefix: 'a2',
+    tokens: 'arctic2',
+    typography: 'arctic',
+  },
   { id: 'nova', label: 'Nova', prefix: 'nv', tokens: 'nova' },
   { id: 'melbourne', label: 'Melbourne', prefix: 'mb', tokens: 'melbourne' },
   {
