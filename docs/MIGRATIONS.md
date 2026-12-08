@@ -122,6 +122,154 @@ says so** — silence means the entry is incomplete, not that there's nothing to
   **Verify.** The command(s) that prove the upgrade landed.
 -->
 
+## Unreleased: opt-in mutation testing, agent evals and recorded model answers
+
+**What changed.** Three checks that are too slow or need too much setup for every push.
+`pnpm test:mutation` runs Stryker on agent context, the rate limit and the agents auth middleware.
+It changes the code on purpose and expects a test to fail each time. It breaks below 60%, just
+under the first scores (100%, 56%, 64%), so the gaps are on record. `pnpm evals` runs Mastra's
+`runEvals` with code scorers (`answers`, `plain-language`) over `apps/agents/src/evals/*.eval.spec.ts`,
+which `pnpm test` leaves out. Evals replay the model's answers from a cassette
+(`apps/agents/src/mastra/lib/model-cassette.ts`, AGT-060), so they need no model. `pnpm evals:record`
+asks AgentBase again and saves the answers, never a token or header. `createAgentMemory()` now
+takes an optional store, so evals keep memory in process.
+
+**Handled by `pnpm precast:update`.** `.gitignore` (Stryker's temp folder and report).
+
+**Manual steps.**
+
+1. Copy `apps/agents/src/mastra/lib/model-cassette.ts` and its spec, `apps/agents/src/evals/`,
+   and `apps/{web,agents}/stryker.config.json`. Point each config's `mutate` list at your own
+   security-critical files.
+2. In `apps/agents/src/mastra/lib/memory.ts`, give `createAgentMemory` the parameter
+   `storage: MastraCompositeStore = getMastraStore()`.
+3. Replace the example eval with cases for your agents, then run `pnpm evals:record` with the
+   Application connected and commit the cassette.
+
+**Advisory files touched.** `package.json`: `test:mutation`, `evals` and `evals:record`.
+`apps/web/package.json` and `apps/agents/package.json`: `test:mutation`, the two eval scripts,
+`"test": "vitest run --exclude \"src/evals/**\""` in agents, and the `@stryker-mutator/core` and
+`@stryker-mutator/vitest-runner` dev dependencies.
+
+**Verify.** `pnpm evals` (skips with no recording), `pnpm test:mutation`.
+
+## Unreleased: property tests and an A2A contract between web and agents
+
+**What changed.** fast-check properties cover `sanitizeConversationId`, the composer's Markdown
+(read back with `mdast-util-from-markdown`), `dropRetiredEnv` and the port picker (WEB-055).
+They also cover `projectSchema`, `isPostgresUrl` and the env schema (SHR-006). A new
+`packages/shared/src/a2a-contract.ts` holds the `message/send` request and reply schemas. The web
+app's `callAgent` is tested against it (WEB-056), and so is Mastra's real A2A server (AGT-059).
+The properties found real bugs, fixed here. A paragraph of `-`, `1.`, `1) a`, `---`, `~~~` or
+`&amp;` reached the agent as a list, rule, fence or entity instead of text. The port picker could
+also hand out a block running past its range.
+
+**Handled by `pnpm precast:update`.** `scripts/set-ports.mjs`.
+
+**Manual steps.**
+
+1. Copy `packages/shared/src/a2a-contract.ts` and export it from `packages/shared/src/index.ts`.
+2. In `apps/web/app/lib/composer-markdown.ts`, add `~` and `&` to `MARKDOWN_PUNCTUATION`. Change
+   the paragraph-start pattern to `/^(\s*)(?:(\d+)([.)])(?=\s|$)|([-+])(?=[\s-]|$))/`, keeping the
+   delimiter in the replacement.
+3. Copy `apps/web/test/{properties,a2a-contract}.spec.ts`,
+   `apps/agents/src/mastra/a2a-contract.integration.spec.ts` and
+   `packages/shared/src/properties.spec.ts`.
+
+**Advisory files touched.** `apps/web/package.json`: `fast-check` and `mdast-util-from-markdown`.
+`packages/shared` also gains `fast-check` (not an advisory file; add it by hand).
+
+**Verify.** `pnpm test`.
+
+## Unreleased: import boundaries between apps, packages and client code
+
+**What changed.** Two ESLint rules in a new `eslint.boundaries.js`. First, no app imports another
+app, and no package imports an app. Second, no `'use client'` module imports server-only code:
+the A2A client, auth, `node:*`, `pino` or `next/headers`. Type-only imports pass. WEB-054 lints
+snippets for both rules.
+
+**Handled by `pnpm precast:update`.** `eslint.boundaries.js`, `eslint.config.js`.
+
+**Manual steps.** Run `pnpm lint`. For each report, move the shared code into `packages/*`, or move
+the server call into a route handler or server component. If a project keeps server-only modules
+somewhere other than `app/lib/`, add them to `SERVER_ONLY` in `eslint.boundaries.js`. That makes
+the file "Yours" for later updates.
+
+**Advisory files touched.** None. Copy `apps/web/test/import-boundaries.spec.ts` for the check.
+
+**Verify.** `pnpm lint`.
+
+## Unreleased: stricter TypeScript
+
+**What changed.** `tsconfig.base.json` adds `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`,
+`noImplicitOverride` and `noFallthroughCasesInSwitch`. Index reads are guarded instead of asserted.
+An optional prop a caller may leave undefined says `| undefined`, and a library prop is spread in
+only when set. Precast itself needed about 80 small fixes and no behaviour change.
+
+**Handled by `pnpm precast:update`.** `tsconfig.base.json`.
+
+**Manual steps.**
+
+1. Run `pnpm verify:poc` and fix what it reports in your own code the same way.
+2. To adopt the flags later, restore the old file after `--apply`
+   (`git checkout -- tsconfig.base.json`). Later updates then list it as "Yours".
+
+**Advisory files touched.** None.
+
+**Verify.** `pnpm verify:poc`.
+
+## Unreleased: formatting and dead code checked in CI
+
+**What changed.** CI and `pnpm verify` now run `prettier --check .` and knip (`knip.jsonc`). knip
+fails on a file, export or dependency nothing uses. An export a project is meant to use carries a
+`@public` JSDoc tag. The vendored `apps/web/app/theme/apc.tokens.json` is left to Prettier's
+ignore list, since a re-import saves over it.
+
+**Handled by `pnpm precast:update`.** `knip.jsonc`, `.prettierignore`.
+
+**Manual steps.** Run `pnpm format` once, then `pnpm knip`. Delete what it finds, or tag a deliberate
+export `@public`.
+
+**Advisory files touched.** `package.json`: the `knip` script, `knip` in `verify`, and the `knip`
+dev dependency. `.github/workflows/ci.yml`: the `Format` and `Dead code` steps.
+
+**Verify.** `pnpm verify`.
+
+## Unreleased: TECH_STACK.md checked against the manifests
+
+**What changed.** WEB-052 fails when a direct dependency of any workspace package has no row in
+`docs/TECH_STACK.md`. It also fails when a row gives a different major, or names a package nothing
+depends on. The pre-commit hook needs `docs/TECH_STACK.md` staged when a `package.json`'s
+dependencies change. `SKIP_DOC_CHECK=1` now skips only the doc contract, and lint-staged runs on
+every commit unless `SKIP_LINT_STAGED=1` (WEB-053).
+
+**Handled by `pnpm precast:update`.** `.githooks/pre-commit`, CLAUDE.md.
+
+**Manual steps.** Copy `apps/web/test/{tech-stack,pre-commit}.spec.ts` and run `pnpm test`. Add a
+row for each dependency it names. Grouped cells (`react / react-dom`) and brace forms
+(`exporter-{trace,logs}-otlp-http`) count.
+
+**Advisory files touched.** None.
+
+**Verify.** `pnpm -F @precast/web test -- tech-stack pre-commit`.
+
+## Unreleased: console, `any`, colour and copy rules are checks
+
+**What changed.** These rules were written down and are now enforced. ESLint rejects
+`console.log` in app and package code (`info`/`warn`/`error` stay for code that runs before a
+logger exists). It also rejects explicit `any` and stale `eslint-disable` comments, and
+`packages/*` are now linted. WEB-051 fails on a literal colour outside `app/theme/`, and on
+`TODO`, lorem ipsum or an env-variable name in UI copy.
+
+**Handled by `pnpm precast:update`.** `eslint.config.js`.
+
+**Manual steps.** Run `pnpm lint` and fix what it reports. Copy `apps/web/test/ui-rules.spec.ts`
+and run it.
+
+**Advisory files touched.** None. Add `"lint": "eslint src"` to each `packages/*/package.json`.
+
+**Verify.** `pnpm lint && pnpm test`.
+
 ## Unreleased: chat agents answer in prose
 
 **What changed.** An agent given a structured-output schema in its default options

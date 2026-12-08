@@ -163,22 +163,23 @@ HANDOFF.md is a snapshot; PROGRESS.md is the long-form ledger. On disagreement a
 - **If the request involves a UI and gave no design direction, ask before building.** Do not silently invent a look and reveal it later — that's the same wasted-hour failure this section exists to prevent. In your first reply, ask for **pegs, references, or inspirations**: existing products or screens they like, a brand/style guide, screenshots, a Figma file, or even "make it look like X". If they genuinely have none, say plainly that **you will propose a direction and that it is explicitly subject to their critique**, then build the smallest version of it and put it in front of them at the PoC gate. Record the chosen direction in `docs/DESIGN_SYSTEM.md`. Build from the Astryx design system either way (§4.1).
 - **Time-box the PoC.** If the first runnable slice is more than roughly 20–30 minutes away, the slice is too big — cut it and show something smaller sooner.
 - **Stub and mock in the open.** Reach for stubs, mock data, and mock external dependencies to get to "running" faster, but **say plainly what is fake** when presenting. Never present a mocked path as working.
-- **Real, human-facing copy from the start** — no spec IDs, env-var names, agent/tool internal names, `TODO`, or lorem ipsum in the UI (see the scaffold skill's UI rules).
+- **Real, human-facing copy from the start** — no spec IDs, env-var names, agent/tool internal names, `TODO`, or lorem ipsum in the UI (see the scaffold skill's UI rules). `apps/web/test/ui-rules.spec.ts` (WEB-051) fails on placeholders and env-var names in UI copy; the rest is yours to keep.
 - **The PoC is a checkpoint, not a deliverable.** Don't optimize, refactor, or complete scope inside it; note what you deliberately deferred and pick it up after the feedback.
 - **Record the gate** in `docs/PROGRESS.md`: what the PoC covered, what was deferred, and what the user said.
 
 ### 4.1 Code
 
-- **Monorepo structure:** `apps/*` for deployable applications, `packages/*` for shared libraries.
+- **Monorepo structure:** `apps/*` for deployable applications, `packages/*` for shared libraries. No app imports another app, no package imports an app, and no `'use client'` module imports server-only code (the A2A client, auth, secrets): lint errors from `eslint.boundaries.js` (WEB-054).
 - **`apps/agents` hosts Mastra agents ONLY** (and the tools they call). Do **not** add MCP servers or hand-rolled REST/HTTP endpoints there — agents reach external MCPs/APIs as _tools_ (`@mastra/mcp`), and Mastra already exposes each agent over A2A. Frontend/BFF endpoints belong in `apps/web`. (The app is named `agents`, not `api`, to make this scope obvious; Mastra's own HTTP surface is still served under `/api/*`.)
 - **Chat agents answer in prose.** Never give an agent a structured-output schema in its default options (`defaultOptions.structuredOutput` or the legacy `output`): it then answers every turn, "Hey" included, as a JSON object, which AgentBase and the web app show as raw JSON. Put structured results in a card (`show_card`) or get them from a tool or workflow; a per-call `structuredOutput` inside a tool is fine. Enforced by `apps/agents/src/mastra/prose-replies.spec.ts` (AGT-061).
 - **Web → agents is A2A-only.** `apps/web` interacts with Mastra agents **exclusively over the A2A protocol** (JSON-RPC 2.0), always through `callAgent()` (`apps/web/app/lib/a2a-client.ts`) — via the **AgentBase proxy**, or **directly** to the local agents app (`POST /api/a2a/:id`, `message/send`) only under the development switch `PRECAST_LOCAL_AGENTS=1`. There is no deployment mode without AgentBase. Never call Mastra's native REST (`/api/agents/:id/generate` | `/stream`), agent listing, or Studio from web code. Enforced by `apps/web/test/a2a-only.spec.ts`.
 - **Validation:** `zod` at all external boundaries (HTTP body, env vars, API payloads).
-- **Logging:** `pino` or equivalent structured logger. **Never** `console.log` in committed code.
+- **Logging:** `pino`. ESLint's `no-console` rejects `console.log` in app and package code.
 - **No orphaned final words.** Text wrapping is set globally in `app/globals.css`: `text-wrap: balance` on headings and other short blocks, `text-wrap: pretty` on body copy. Don't re-declare either per component — and don't reach for `balance` on a long paragraph, where browsers cap it (~6 lines) and silently ignore it; `pretty` is the long-form tool. Both are set at specificity 0 via `:where()`, so a component that genuinely needs to opt out can say `text-wrap: wrap` (note: `normal` is **not** a valid value for this property — it is silently dropped, leaving the inherited value in place).
 - **Design system first** in web apps — build UI from **Astryx** components (`@astryxdesign/core`), coloured by the **APC Design System** tokens layered on top (see below). Use **Tailwind** utility classes for layout/spacing (via the Astryx Tailwind bridge). No hand-written CSS beyond `app/globals.css`; reach for StyleX's `xstyle` prop only for one-offs with no Tailwind/token equivalent.
-- **APC Design System themes.** The web app ships the seven APC themes — **Stockholm** (default), **Prague**, **Arctic** (Arctic Night 2.0), **Nova**, **Melbourne**, **Lapland**, **Cappadocia** — previewable at **https://apc-design-system.917v.dev**. `pnpm bootstrap` asks which one; `pnpm set-theme <name>` changes it later. They are token overrides layered on Astryx (`@layer apc-theme` after `astryx-theme`), generated by `pnpm theme:build` from `apps/web/app/theme/apc.tokens.json`. **Never write a literal colour** — reference semantic roles, or a component looks right in one theme and wrong in four. Light and dark ship together via CSS `light-dark()`, so check both. See [docs/DESIGN_SYSTEM_APC.md](docs/DESIGN_SYSTEM_APC.md) for the token architecture, the known Astryx↔APC mapping gaps, and how to re-import from Claude Design.
-- **TypeScript strict mode** is required across all packages.
+- **APC Design System themes.** The web app ships the seven APC themes — **Stockholm** (default), **Prague**, **Arctic** (Arctic Night 2.0), **Nova**, **Melbourne**, **Lapland**, **Cappadocia** — previewable at **https://apc-design-system.917v.dev**. `pnpm bootstrap` asks which one; `pnpm set-theme <name>` changes it later. They are token overrides layered on Astryx (`@layer apc-theme` after `astryx-theme`), generated by `pnpm theme:build` from `apps/web/app/theme/apc.tokens.json`. Reference semantic roles, never a literal colour (WEB-051 fails on one outside `app/theme/`): a literal looks right in one theme and wrong in four. Light and dark ship together via CSS `light-dark()`, so check both. See [docs/DESIGN_SYSTEM_APC.md](docs/DESIGN_SYSTEM_APC.md) for the token architecture, the known Astryx↔APC mapping gaps, and how to re-import from Claude Design.
+- **TypeScript:** `strict` plus `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride` and `noFallthroughCasesInSwitch` (`tsconfig.base.json`). Guard an index read instead of asserting it, and write `key?: T | undefined` when a caller may pass `undefined`.
+- **Formatting and dead code** are CI checks (`pnpm verify`): `prettier --check` and knip, which fails on an unused file, export or dependency. Tag an export a project is meant to use with `@public`.
 
 ### 4.2 Testing — **MANDATORY**
 
@@ -206,6 +207,8 @@ HANDOFF.md is a snapshot; PROGRESS.md is the long-form ledger. On disagreement a
 - Every implementation must satisfy the relevant test IDs in [docs/TEST_CASES.md](docs/TEST_CASES.md).
 - New product surface without a corresponding test (or an explicit, justified `Not Started` row) is an **incomplete build** — flag the gap in PROGRESS.md blockers rather than shipping it silently.
 - Keep test IDs stable; never renumber. Retire an ID by marking it removed, don't reuse it.
+- A function everything downstream leans on (parsing, escaping, ids) gets a property test (`fast-check`, e.g. WEB-055). The A2A request and reply shapes live in `packages/shared/src/a2a-contract.ts`; change both sides with it (WEB-056, AGT-059).
+- Opt-in, not on every push: `pnpm test:mutation` (Stryker on the security-critical code) and `pnpm evals` (agent evals on recorded model answers, `apps/agents/src/evals/`).
 
 ### 4.2.1 Reduced test bar for a proof of concept
 
@@ -261,7 +264,7 @@ After any non-trivial change to the repo, update these files **in the same commi
 2. **`docs/PROGRESS.md`** — Session Log entry + Task Tracker updates.
 3. **`docs/TEST_CASES.md`** — add/adjust test rows + run status for any change that adds or alters testable behaviour (see §4.2).
 4. **`README.md`** — if user-facing behaviour, architecture, or quick-start steps changed.
-5. **`.githooks/pre-commit`** blocks commits that touch non-trivial files without staging updates to all required docs (bypass with `SKIP_DOC_CHECK=1`, explain in commit message).
+5. **`.githooks/pre-commit`** blocks commits that touch non-trivial files without staging updates to all required docs, and a `package.json` dependency change without `docs/TECH_STACK.md` (bypass with `SKIP_DOC_CHECK=1`, explain in commit message). lint-staged runs on every commit either way; `SKIP_LINT_STAGED=1` skips it (WEB-053).
 
 ### 4.7 Tone & UX of your own work
 
@@ -273,6 +276,8 @@ After any non-trivial change to the repo, update these files **in the same commi
 ### 4.8 TECH_STACK.md Enforcement — **MANDATORY**
 
 > **You MUST update [docs/TECH_STACK.md](docs/TECH_STACK.md) on every tech-stack-touching change**, in the same change set as the underlying edit. If you change versions, libraries, container images, ports, or any infrastructure component without updating TECH_STACK.md, the change is **incomplete**.
+
+Dependencies are checked, not trusted: `apps/web/test/tech-stack.spec.ts` (WEB-052) fails when a direct dependency has no row in TECH_STACK.md, a row gives a different major, or a row names something nothing depends on. Ports, images, protocols and CI steps are still yours to record.
 
 #### What counts as a tech-stack-touching change
 
