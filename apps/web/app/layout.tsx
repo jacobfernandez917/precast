@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { Providers } from './providers';
-import { LocalAgentsNotch } from './LocalAgentsNotch';
+import { EnvironmentNotch } from './EnvironmentNotch';
 import { APC_THEME } from './theme/apc-theme';
 import './globals.css';
 import { projectBrief } from '@precast/shared';
@@ -24,7 +24,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en" data-apc-theme={APC_THEME}>
       <body>
         <Providers>
-          <LocalAgentsNotch />
+          <EnvironmentNotch />
           {children}
         </Providers>
       </body>

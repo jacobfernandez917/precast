@@ -122,34 +122,42 @@ says so** — silence means the entry is incomplete, not that there's nothing to
   **Verify.** The command(s) that prove the upgrade landed.
 -->
 
-## Unreleased: a notch shows when the web app uses the local agents
+## Unreleased: a notch shows which agents the web app uses
 
-**What changed.** While the web app calls the agents app on this computer (`PRECAST_LOCAL_AGENTS=1`,
-or the older `ENABLE_AGENTBASE=0`), every page shows an amber **Local agents** notch fixed at the
-top centre, like a mobile app's debug ribbon, with a one-line explanation on hover. Through
-AgentBase it renders nothing, so a hosted app carries no trace of it. It reads the switch on every
-request rather than at build time, and is coloured by theme roles only, so it holds in all seven
-APC themes and in dark mode. Vitest now compiles JSX with the automatic runtime, as Next does, so
-components can be rendered in unit tests.
+**What changed.** Every page can show a notch fixed at the top centre, like a mobile app's debug
+ribbon, with a one-line explanation on hover. While the web app calls the agents app on this
+computer (`PRECAST_LOCAL_AGENTS=1`, or the older `ENABLE_AGENTBASE=0`) it is an amber **Local
+agents** notch, always. Through AgentBase it reads **[Development] AgentBase hosted agents** or
+**[Staging] AgentBase hosted agents**, following the new `PRECAST_ENV` (`development`, `staging`
+or `production`, in the WEB group of `.env.example`); in production, or with `PRECAST_ENV` unset or
+unrecognised, there is no notch, so a real deployment carries no trace of it. `NODE_ENV` cannot
+make this call: every built app, staging included, runs as production. Both switches are read on
+every request rather than at build time, and the notch is coloured by theme roles only, so it holds
+in all seven APC themes and in dark mode. Vitest now compiles JSX with the automatic runtime, as
+Next does, so components can be rendered in unit tests.
 
 **Handled by `pnpm precast:update`.** None. The change is under `apps/`.
 
 **Manual steps.**
 
-1. Copy `apps/web/app/LocalAgentsNotch.tsx`.
-2. In `apps/web/app/layout.tsx`, import it and render `<LocalAgentsNotch />` as the first child of
+1. Copy `apps/web/app/EnvironmentNotch.tsx` and `apps/web/app/lib/deployment-environment.ts`.
+2. In `apps/web/app/layout.tsx`, import it and render `<EnvironmentNotch />` as the first child of
    `<Providers>`.
 3. In `apps/web/vitest.config.ts`, add `esbuild: { jsx: 'automatic' }` to the config.
-4. Copy `apps/web/test/local-agents-notch.spec.ts` and `apps/web/e2e/local-agents-notch.spec.ts`.
+4. Copy `apps/web/test/environment-notch.spec.ts` and `apps/web/e2e/environment-notch.spec.ts`.
+5. Add `PRECAST_ENV` to your `.env` (`development` on your own computer) and to each deployment's
+   environment: `staging` for staging, `production` (or nothing) for production.
 
-**Advisory files touched.** None.
+**Advisory files touched.** `.env.example`: copy the `# ── Environment ──` block from the WEB
+group.
 
 **Verify.**
 
 ```bash
-pnpm --filter @precast/web test -- local-agents-notch.spec.ts
-PRECAST_LOCAL_AGENTS=1 pnpm --filter @precast/web test:e2e -- local-agents-notch.spec.ts
-PRECAST_LOCAL_AGENTS=0 pnpm --filter @precast/web test:e2e -- local-agents-notch.spec.ts
+pnpm --filter @precast/web test -- environment-notch.spec.ts
+PRECAST_LOCAL_AGENTS=1 pnpm --filter @precast/web test:e2e -- environment-notch.spec.ts
+PRECAST_LOCAL_AGENTS=0 PRECAST_ENV=staging pnpm --filter @precast/web test:e2e -- environment-notch.spec.ts
+PRECAST_LOCAL_AGENTS=0 pnpm --filter @precast/web test:e2e -- environment-notch.spec.ts
 ```
 
 ## Unreleased: agents can hand work to another agent in a Raya team
