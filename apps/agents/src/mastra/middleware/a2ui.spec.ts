@@ -258,6 +258,172 @@ describe('AGT-014 A2UI cards on replies', () => {
   });
 });
 
+/**
+ * Raya card 446: the scaffold builder's streamed answer. Mastra 1.78 streams the answer as
+ * artifact updates and ends with a status update that carries no text, so the middleware may
+ * hold the text back to clean it, but never lose it.
+ */
+describe('AGT-062 the scaffold builder streams its answer whole', () => {
+  const marker = Buffer.from('00000000-0000-4000-8000-000000000001').toString('base64');
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  function mastraStream(frames: unknown[]) {
+    vi.stubEnv('PRECAST_AGENT_MODE', 'scaffold-builder');
+    const h = new Hono();
+    h.use('*', createAuthMiddleware() as never);
+    h.use('*', createA2uiMiddleware({ warn: vi.fn() }) as never);
+    h.post(
+      '/api/a2a/:agentId',
+      () =>
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              const enc = new TextEncoder();
+              // Split mid-frame, as a socket would.
+              const wire = frames.map((f) => `data: ${JSON.stringify(f)}\n\n`).join('');
+              for (let i = 0; i < wire.length; i += 37)
+                controller.enqueue(enc.encode(wire.slice(i, i + 37)));
+              controller.close();
+            },
+          }),
+          { headers: { 'content-type': 'text/event-stream' } },
+        ),
+    );
+    return h;
+  }
+
+  const read = async (res: Response) =>
+    (await res.text())
+      .split('\n\n')
+      .filter((f) => f.startsWith('data: '))
+      .map((f) => JSON.parse(f.slice(6)) as { result: Record<string, unknown> });
+
+  const delta = (text: string, append: boolean) => ({
+    jsonrpc: '2.0',
+    id: 1,
+    result: {
+      kind: 'artifact-update',
+      taskId: 't1',
+      contextId: 'c1',
+      artifact: { artifactId: 't1-text', parts: [{ kind: 'text', text }] },
+      append,
+      lastChunk: false,
+    },
+  });
+  const final = (state: string) => ({
+    jsonrpc: '2.0',
+    id: 1,
+    result: {
+      kind: 'status-update',
+      taskId: 't1',
+      contextId: 'c1',
+      status: { state },
+      final: true,
+    },
+  });
+  const started = {
+    jsonrpc: '2.0',
+    id: 1,
+    result: { kind: 'task', id: 't1', contextId: 'c1', status: { state: 'submitted' } },
+  };
+
+  it('sends the joined, cleaned text before the final status update (A2A 0.3)', async () => {
+    const h = mastraStream([
+      started,
+      delta(marker.slice(0, 20), false),
+      delta(marker.slice(20) + 'The scaffold ', true),
+      delta('failed at bootstrap. I moved Projects/demo to Trash.', true),
+      final('completed'),
+    ]);
+    const frames = await read(await post(h, send([{ kind: 'text', text: 'scaffold it' }])));
+    expect(frames.map((f) => f.result.kind)).toEqual(['task', 'artifact-update', 'status-update']);
+    expect(frames[1]!.result).toMatchObject({
+      taskId: 't1',
+      append: false,
+      lastChunk: true,
+      artifact: {
+        artifactId: 't1-text',
+        parts: [
+          {
+            kind: 'text',
+            text: 'The scaffold failed at bootstrap. I moved Projects/demo to Trash.',
+          },
+        ],
+      },
+    });
+    expect(JSON.stringify(frames)).not.toContain(marker.slice(0, 20));
+  });
+
+  it('keeps the text when the turn ends waiting for the member', async () => {
+    const h = mastraStream([started, delta('Which theme?', false), final('input-required')]);
+    const frames = await read(await post(h, send([{ kind: 'text', text: 'scaffold it' }])));
+    expect(frames[1]!.result.artifact).toMatchObject({ parts: [{ text: 'Which theme?' }] });
+    expect(frames[2]!.result.status).toEqual({ state: 'input-required' });
+  });
+
+  it('speaks A2A 1.0 when the agent did', async () => {
+    const v1 = (text: string, append: boolean) => ({
+      jsonrpc: '2.0',
+      id: 1,
+      result: {
+        artifactUpdate: {
+          taskId: 't1',
+          contextId: 'c1',
+          artifact: { artifactId: 'a', parts: [{ text }] },
+          append,
+        },
+      },
+    });
+    const h = mastraStream([
+      v1('Done ', false),
+      v1('now.', true),
+      {
+        jsonrpc: '2.0',
+        id: 1,
+        result: { statusUpdate: { taskId: 't1', status: { state: 'TASK_STATE_COMPLETED' } } },
+      },
+    ]);
+    const frames = await read(await post(h, send([{ text: 'go' }]), { 'A2A-Version': '1.0' }));
+    expect(frames[0]!.result).toEqual({
+      artifactUpdate: {
+        taskId: 't1',
+        contextId: 'c1',
+        artifact: { artifactId: 'a', parts: [{ text: 'Done now.' }] },
+        append: false,
+        lastChunk: true,
+      },
+    });
+    expect(frames[1]!.result).toHaveProperty('statusUpdate');
+  });
+
+  it('delivers the text of a stream that ended without a closing frame', async () => {
+    const h = mastraStream([started, delta('Half an answer', false)]);
+    const frames = await read(await post(h, send([{ kind: 'text', text: 'go' }])));
+    expect(frames.at(-1)!.result.artifact).toMatchObject({ parts: [{ text: 'Half an answer' }] });
+  });
+
+  it('lets a closing Task that carries its artifacts speak for itself', async () => {
+    const h = mastraStream([
+      delta('draft', false),
+      {
+        jsonrpc: '2.0',
+        id: 1,
+        result: {
+          kind: 'task',
+          id: 't1',
+          status: { state: 'completed' },
+          artifacts: [{ artifactId: 't1-text', parts: [{ kind: 'text', text: 'Final.' }] }],
+        },
+      },
+    ]);
+    const frames = await read(await post(h, send([{ kind: 'text', text: 'go' }])));
+    expect(frames).toHaveLength(1);
+    expect(JSON.stringify(frames)).not.toContain('draft');
+  });
+});
+
 describe('AGT-014 A2UI presses reach Mastra without data parts', () => {
   it('turns a press with no text into a text message, so the turn does not fail', async () => {
     const { h, turn } = app();

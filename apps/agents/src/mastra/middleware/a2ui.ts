@@ -105,6 +105,111 @@ async function advertiseOnCard(c: A2uiContext, log: Logger) {
   replaceResponse(c, card);
 }
 
+const TERMINAL_STATES = new Set([
+  'completed',
+  'failed',
+  'canceled',
+  'rejected',
+  'input-required',
+  'auth-required',
+]);
+
+type Rpc = { jsonrpc?: unknown; id?: unknown; result?: Record<string, unknown> };
+type Part = { kind?: unknown; type?: unknown; text?: unknown; [k: string]: unknown };
+type Artifact = { artifactId?: unknown; parts?: Part[]; [k: string]: unknown };
+
+/** Whether a stream frame ends the turn: a final status update, or a Task in a terminal state. */
+function endsTurn(payload: Rpc): boolean {
+  const r = payload?.result;
+  if (!r || typeof r !== 'object') return false;
+  const update = (r.statusUpdate ?? r) as { final?: unknown; status?: { state?: unknown } };
+  const task = r.task as { status?: { state?: unknown } } | undefined;
+  if (update.final === true) return true;
+  const state = update.status?.state ?? task?.status?.state;
+  return (
+    typeof state === 'string' &&
+    TERMINAL_STATES.has(
+      state
+        .toLowerCase()
+        .replace(/^task_state_/, '')
+        .replaceAll('_', '-'),
+    )
+  );
+}
+
+const isText = (p: Part | undefined): p is Part & { text: string } =>
+  !!p &&
+  typeof p.text === 'string' &&
+  (p.kind === 'text' || p.type === 'text' || (p.kind === undefined && p.type === undefined));
+
+/**
+ * The builder's artifact updates, joined per artifact as a client would join them, until the
+ * turn ends. Released as one update per artifact in the wire shape the agent used (A2A 0.3
+ * `kind: artifact-update` or 1.0 `artifactUpdate`).
+ */
+class HeldArtifacts {
+  private readonly artifacts: Artifact[] = [];
+  private envelope: { rpc: Rpc; ids: Record<string, unknown>; v1: boolean } | null = null;
+
+  take(payload: Rpc): boolean {
+    const r = payload?.result;
+    if (!r || typeof r !== 'object') return false;
+    const v1 = !!r.artifactUpdate;
+    const update = (v1 ? r.artifactUpdate : r) as {
+      artifact?: Artifact;
+      append?: unknown;
+      taskId?: unknown;
+      contextId?: unknown;
+    };
+    if (!update?.artifact || typeof update.artifact !== 'object') return false;
+    this.envelope ??= {
+      rpc: { jsonrpc: payload.jsonrpc, id: payload.id },
+      ids: { taskId: update.taskId, contextId: update.contextId },
+      v1,
+    };
+    const incoming = update.artifact;
+    const at = this.artifacts.findIndex(
+      (a) => incoming.artifactId !== undefined && a.artifactId === incoming.artifactId,
+    );
+    if (at < 0 || update.append !== true) {
+      const copy = { ...incoming, parts: [...(incoming.parts ?? [])] };
+      if (at < 0) this.artifacts.push(copy);
+      else this.artifacts[at] = copy;
+      return true;
+    }
+    const parts = this.artifacts[at]!.parts ?? [];
+    for (const part of incoming.parts ?? []) {
+      const last = parts[parts.length - 1];
+      if (isText(last) && isText(part))
+        parts[parts.length - 1] = { ...last, text: last.text + part.text };
+      else parts.push(part);
+    }
+    this.artifacts[at] = { ...this.artifacts[at]!, ...incoming, parts };
+    return true;
+  }
+
+  /** The held artifacts as frames, emptied. A closing Task that carries artifacts wins. */
+  release(closing: Rpc | null): string {
+    const artifacts = this.artifacts.splice(0);
+    const envelope = this.envelope;
+    this.envelope = null;
+    if (!envelope || !artifacts.length) return '';
+    const task = (closing?.result?.task ?? closing?.result) as { artifacts?: unknown } | undefined;
+    if (Array.isArray(task?.artifacts) && task.artifacts.length) return '';
+    return artifacts
+      .map((artifact) => {
+        const update = { ...envelope.ids, artifact, append: false, lastChunk: true };
+        const frame: Rpc = {
+          ...envelope.rpc,
+          result: envelope.v1 ? { artifactUpdate: update } : { kind: 'artifact-update', ...update },
+        };
+        sanitizeScaffoldReply(frame);
+        return `data: ${JSON.stringify(frame)}\n\n`;
+      })
+      .join('');
+  }
+}
+
 export function createA2uiMiddleware(log: Logger = console) {
   return async (c: A2uiContext, next: () => Promise<void>): Promise<Response | void> => {
     if (isAgentCard(c)) {
@@ -141,6 +246,8 @@ export function createA2uiMiddleware(log: Logger = console) {
       const encoder = new TextEncoder();
       const decoder = new TextDecoder();
       let pending = '';
+      const builder = resolveAgentMode() === 'scaffold-builder';
+      const held = new HeldArtifacts();
       const rewrite = (frame: string) => {
         const lines = frame.split(/\r?\n/);
         const data = lines
@@ -149,10 +256,14 @@ export function createA2uiMiddleware(log: Logger = console) {
           .join('\n');
         try {
           const payload = JSON.parse(data);
-          if (resolveAgentMode() === 'scaffold-builder') {
-            // Builder streams retain progress and a sanitized final Task. Internal
-            // markers split across intermediate deltas must not escape as tokens.
-            if (payload?.result?.artifact || payload?.result?.artifactUpdate) return '';
+          let before = '';
+          if (builder) {
+            // Internal markers split across text deltas must not escape, so the builder's
+            // text is held and sent once, sanitized, just before the frame that ends the turn.
+            // Mastra 1.78 ends a stream with a status update that carries no text: dropping the
+            // deltas instead lost the whole answer (Raya card 446).
+            if (held.take(payload)) return '';
+            if (endsTurn(payload)) before = held.release(payload);
             sanitizeScaffoldReply(payload);
           }
           const state = payload?.result?.status?.state ?? payload?.result?.task?.status?.state;
@@ -171,10 +282,9 @@ export function createA2uiMiddleware(log: Logger = console) {
               clientAcceptsCatalog(metadata) &&
               attachPartToReply(payload, a2uiDataPart(card, wire))
             )
-              return `data: ${JSON.stringify(payload)}\n\n`;
+              return `${before}data: ${JSON.stringify(payload)}\n\n`;
           }
-          if (resolveAgentMode() === 'scaffold-builder')
-            return `data: ${JSON.stringify(payload)}\n\n`;
+          if (builder) return `${before}data: ${JSON.stringify(payload)}\n\n`;
         } catch {
           /* Unrecognized frames pass through unchanged. */
         }
@@ -193,6 +303,9 @@ export function createA2uiMiddleware(log: Logger = console) {
         flush(controller) {
           pending += decoder.decode();
           if (pending) controller.enqueue(encoder.encode(rewrite(pending)));
+          // A stream that ended without a closing frame still delivers what the agent wrote.
+          const rest = held.release(null);
+          if (rest) controller.enqueue(encoder.encode(rest));
         },
       });
       const headers = new Headers(c.res.headers);

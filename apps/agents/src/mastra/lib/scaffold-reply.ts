@@ -40,5 +40,8 @@ export function sanitizeScaffoldReply(payload: unknown): unknown {
     if (Array.isArray(value.artifacts))
       for (const artifact of value.artifacts) cleanParts(artifact);
   }
+  // A streamed artifact update, A2A 0.3 or 1.0.
+  cleanParts(result.artifact);
+  cleanParts((result.artifactUpdate as { artifact?: unknown } | undefined)?.artifact);
   return payload;
 }

@@ -41,6 +41,9 @@ inert raw HTML.
 The agent-mode guard allows exactly the T-341 `precast_project_setup` secret alias, so the agent
 suite on develop is green again (card 389).
 
+The scaffold builder's streamed answer reaches the caller again: the A2UI middleware had deleted its
+text deltas, and Mastra 1.78 closes a stream with no text of its own (Raya card 446, AGT-062).
+
 Use this document for the derived project's own continuity. Maintainer session notes, operational identifiers and internal validation reports belong in the separate maintainer workspace and require explicit approval before publication.
 
 ## 2. Next task (overwrite on each handoff)

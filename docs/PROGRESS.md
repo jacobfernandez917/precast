@@ -71,6 +71,9 @@ Card 389 (2026-12-07): `pnpm test` on develop had one agent failure, a stale `ag
 expectation of no secret aliases after T-341. It now pins exactly `precast_project_setup`; agents
 329/329, web 505 passed with 1 skip, typecheck clean.
 
+Raya card 446 (2026-12-09): AGT-062 added (5 cases, 4 fail against the previous A2UI middleware).
+Agents 341 passed with 1 skip; typecheck and lint clean on the changed files. Web was not touched.
+
 The web baseline also covers Tiptap-to-Markdown serialization, keyboard send/newline behavior,
 semantic GFM rendering, safe external links and inert raw HTML in autonomous browser tests.
 
