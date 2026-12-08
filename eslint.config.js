@@ -7,10 +7,22 @@ export default tseslint.config(
   ...tseslint.configs.recommended,
   prettierConfig,
   {
+    // A disable comment that no longer suppresses anything hides the next real problem.
+    linterOptions: { reportUnusedDisableDirectives: 'error' },
     rules: {
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
       '@typescript-eslint/explicit-function-return-type': 'off',
-      '@typescript-eslint/no-explicit-any': 'warn',
+      // Deliberate exceptions carry their own eslint-disable with a reason.
+      '@typescript-eslint/no-explicit-any': 'error',
+    },
+  },
+  {
+    // App and package code logs through pino (CLAUDE.md §4.1). warn/error/info stay for the few
+    // places that run before a logger exists: env validation, the telemetry preload.
+    files: ['apps/*/src/**/*.{ts,tsx}', 'apps/web/app/**/*.{ts,tsx}', 'packages/*/src/**/*.ts'],
+    ignores: ['**/*.spec.{ts,tsx}', '**/*.test.{ts,tsx}'],
+    rules: {
+      'no-console': ['error', { allow: ['info', 'warn', 'error'] }],
     },
   },
   {

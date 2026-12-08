@@ -162,7 +162,7 @@ describe('SHR-003 show_card becomes an A2UI surface', () => {
   });
 
   it('runs the same from its emitted source, as the container runs it', () => {
-    // eslint-disable-next-line @typescript-eslint/no-implied-eval -- the generator emits this text
+    // Evaluated on purpose: the generator emits this text and the container runs it.
     const emitted = new Function(`${cardToA2ui.toString()}; return cardToA2ui;`)() as (
       card: unknown,
       id: string,
