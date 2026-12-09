@@ -9,6 +9,7 @@ import {
 import { currentAgentBaseProof } from '../lib/request-context';
 import { resolveAgentMode } from '../lib/agent-mode';
 import { createServiceVerifier } from '../lib/service-verification';
+import { checkPreviewApp } from '../lib/app-check';
 import { checkPublicPreview, previewBuild } from '../lib/preview-check';
 import {
   bindPrdDraft,
@@ -445,6 +446,12 @@ export async function scaffoldProject(
       // T-351: never hand over a link that has not been seen reaching this app from outside.
       failedStage = 'preview-check';
       await checkPublicPreview(report.url, previewBuild(result.stdout));
+      // T-351 (option a): one happy path through the app itself before the link is handed over.
+      failedStage = 'app-check';
+      const appCheck = await checkPreviewApp(
+        report.url,
+        draft?.analysis.blueprint?.collections ?? [],
+      );
       failedStage = 'preview-handoff';
       const ready = await client.projectPreview(run.id, 'handoff', { ...binding, url: report.url });
       preview = scaffoldProjectSuccess.shape.preview.unwrap().parse(ready);
@@ -452,8 +459,14 @@ export async function scaffoldProject(
         throw new Error('The handed-over preview changed its URL or approval window.');
       steps.push({
         ...result,
-        stdout:
+        stdout: [
           "The connected app is running with a verified public sign-in URL: the link was checked from outside and reached this project's app, with sign-in ready.",
+          appCheck.state === 'passed'
+            ? `In-app check passed: signed up ${appCheck.account}, created one ${appCheck.collection} record, read it back and deleted it. The check account stays in the project.`
+            : appCheck.reason === 'no_collections'
+              ? 'No in-app check: this project has no product collections to exercise.'
+              : 'No in-app check: every collection needs a linked record, so none could be created on its own.',
+        ].join(' '),
         stderr: '',
       });
     } else {

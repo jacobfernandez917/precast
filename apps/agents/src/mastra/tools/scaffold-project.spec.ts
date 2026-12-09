@@ -30,6 +30,7 @@ const calls = vi.hoisted(() => ({
   claimFolder: vi.fn(),
   trashClaimed: vi.fn(),
   previewCheck: vi.fn(),
+  appCheck: vi.fn(),
   previewBuildLine: { value: 'PRECAST_PREVIEW_BUILD:' + 'b'.repeat(32) },
 }));
 vi.mock('../lib/agentbase-computer', () => ({
@@ -84,6 +85,10 @@ vi.mock('../lib/preview-check', async (original) => ({
   ...(await original<typeof import('../lib/preview-check')>()),
   checkPublicPreview: calls.previewCheck,
 }));
+vi.mock('../lib/app-check', async (original) => ({
+  ...(await original<typeof import('../lib/app-check')>()),
+  checkPreviewApp: calls.appCheck,
+}));
 vi.mock('../lib/service-verification', () => ({
   createServiceVerifier: () => ({ publicKey: 'public-key', verify: calls.verify }),
 }));
@@ -114,6 +119,7 @@ beforeEach(() => {
   calls.claimFolder.mockResolvedValue('unsupported');
   calls.trashClaimed.mockResolvedValue({ trashed: false, reason: 'unexpected' });
   calls.previewCheck.mockResolvedValue(undefined);
+  calls.appCheck.mockResolvedValue({ state: 'not_applicable', reason: 'no_collections' });
   calls.verify.mockResolvedValue({
     projectName: input.projectName,
     applicationId: '00000000-0000-4000-8000-000000000001',
@@ -398,6 +404,37 @@ describe('AGT-035 automatic public preview', () => {
       });
       expect(calls.projectPreview.mock.calls.map((c) => c[1])).toEqual(['authorize']);
       expect(calls.trashClaimed).not.toHaveBeenCalled();
+      expect(JSON.stringify(result)).not.toContain('srv.us');
+    });
+    it('T351-013 runs the in-app check after the link check and before the handover, and reports it', async () => {
+      connected();
+      calls.appCheck.mockResolvedValue({
+        state: 'passed',
+        collection: 'Expenses',
+        account: 'precast-check-0123456789ab@example.invalid',
+      });
+      const result = await scaffoldProject({ ...input, preview: 'srv.us' });
+      expect(calls.appCheck).toHaveBeenCalledWith('https://abcdefghijklmnopqrstuvwxyz.srv.us', []);
+      expect(calls.previewCheck.mock.invocationCallOrder[0]).toBeLessThan(
+        calls.appCheck.mock.invocationCallOrder[0]!,
+      );
+      expect(calls.appCheck.mock.invocationCallOrder[0]).toBeLessThan(
+        calls.projectPreview.mock.invocationCallOrder[1]!,
+      );
+      expect(result.state).toBe('succeeded');
+      expect(JSON.stringify(result)).toContain('In-app check passed');
+    });
+    it('T351-014 a failed in-app check is not handed over or reported', async () => {
+      connected();
+      calls.claimFolder.mockResolvedValue('claimed');
+      calls.appCheck.mockRejectedValue(new Error('app_check_read_back_failed'));
+      const result = await scaffoldProject({ ...input, preview: 'srv.us' });
+      expect(result).toMatchObject({
+        state: 'recovery_required',
+        failedStage: 'app-check',
+        rollbackReason: 'project_built',
+      });
+      expect(calls.projectPreview.mock.calls.map((c) => c[1])).toEqual(['authorize']);
       expect(JSON.stringify(result)).not.toContain('srv.us');
     });
     it('T351-012 a template that reports no build id is never treated as checked', async () => {

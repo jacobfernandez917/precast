@@ -38,7 +38,7 @@ the exact relay, database endpoint and expiry. The user is never asked to select
 Missing approval is a blocker, not a reason to fabricate a link. Each start gets a random build
 id (`PRECAST_PREVIEW_BUILD`), which the app reports on `/api/health`; the hosted builder fetches
 `<url>/api/health` from outside and hands the link over only when that id comes back with sign-in
-ready (stage `preview-check`). The hosted builder therefore needs outbound HTTPS to `*.srv.us`. Explicit private builds may
+ready (stage `preview-check`). Then it runs one happy path through the app itself (stage `app-check`): it signs up a throwaway account `precast-check-<12 hex>@example.invalid`, creates one record in the first PRD collection whose required fields it can fill, reads it back in a separate request, and deletes the record. The check account stays in the project database. A refused sign-up, create, read-back or delete stops the handover; a project with no PRD collections, or only collections that need a linked record, reports that no in-app check ran. The hosted builder therefore needs outbound HTTPS to `*.srv.us`. Explicit private builds may
 set `preview: off`; deferred builds do not start an app or request preview secrets.
 
 ### Setup preflight and platform handoff

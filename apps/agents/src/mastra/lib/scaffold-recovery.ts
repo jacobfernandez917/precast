@@ -20,6 +20,7 @@ export const scaffoldRecovery = z.object({
     'preview-authorization',
     'preview',
     'preview-check',
+    'app-check',
     'preview-handoff',
     'complete',
     'prd-settlement',

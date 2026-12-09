@@ -50,6 +50,9 @@ and API preview flags and saved project approvals must already be enabled by the
 Before it returns the URL, the builder opens the link itself and checks that it reaches this
 project's app with sign-in ready. A link that does not is reported as a failed preview, never
 as a working one.
+For a project built from a PRD, it then tries the app once: it signs up a throwaway
+`precast-check-…@example.invalid` account, adds one record, reads it back and deletes it. The
+check account stays in the project. If any step fails, the link is not handed over.
 When the saved project credential names the exact Raya HTTPS origin, that build can also appear
 inside Raya's toggleable Preview pane. The production web build reads that sealed project
 environment before generating its response headers. Builds without that credential remain non-embeddable;
