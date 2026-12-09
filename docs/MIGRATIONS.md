@@ -122,6 +122,33 @@ says so** — silence means the entry is incomplete, not that there's nothing to
   **Verify.** The command(s) that prove the upgrade landed.
 -->
 
+## Unreleased: the crew's agents are named in `agentbase.import.json`
+
+**What changed.** `pnpm emit:import-manifest` now writes `orchestration.agents`: the crew's
+agents, the orchestrator first, each with its id and name, read from `crew.ts` and the agent
+modules it imports. AgentBase's import shows them on its Agents step, so an operator can list
+the full crew, pick some members or keep only the orchestrator before the build. The list is
+labels only and pins nothing: AgentBase still discovers which agents the container serves. It
+is deliberately not the top-level `agents`, which AgentBase also uses to bind a model before
+the first deploy. An AgentBase that predates the field ignores it.
+
+**Handled by `pnpm precast:update`.** `scripts/emit-import-manifest.mjs` and its new type
+declaration `scripts/emit-import-manifest.d.mts`.
+
+**Manual steps.**
+
+1. Run `pnpm emit:import-manifest` and commit `agentbase.import.json`.
+2. Each agent module `crew.ts` imports from `./agents/` must give `new Agent({ id })` a string
+   or a constant defined in that module. The emitter stops and names the module otherwise.
+3. Optional: copy ORCH-MANIFEST-005 and 006 from Precast's
+   `apps/agents/src/mastra/orchestration-manifest.spec.ts`, so a crew change without a
+   re-emit fails the tests.
+
+**Advisory files touched.** None.
+
+**Verify.** `pnpm emit:import-manifest` prints an `orchestration` with an `agents` list naming
+every crew member, and `pnpm --filter agents test` passes.
+
 ## Unreleased: opt-in mutation testing, agent evals and recorded model answers
 
 **What changed.** Three checks that are too slow or need too much setup for every push.

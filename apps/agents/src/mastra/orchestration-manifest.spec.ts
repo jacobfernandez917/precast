@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { ORCHESTRATOR_ID } from './agents/orchestrator';
+import { readAgentDeclaration, readCrewAgents } from '../../../../scripts/emit-import-manifest.mjs';
 
 /**
  * Mirror of the regex the emitter (`scripts/emit-import-manifest.mjs`,
@@ -26,7 +27,12 @@ function readOrchestratorIdFromSource(source: string): string | undefined {
  */
 const manifestPath = fileURLToPath(new URL('../../../../agentbase.import.json', import.meta.url));
 const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as {
-  orchestration?: { orchestrator?: string; members?: unknown; defaultImport?: string };
+  orchestration?: {
+    orchestrator?: string;
+    members?: unknown;
+    defaultImport?: string;
+    agents?: Array<{ id: string; name: string }>;
+  };
 };
 
 describe('agentbase.import.json orchestration', () => {
@@ -41,6 +47,24 @@ describe('agentbase.import.json orchestration', () => {
 
   it('declares a supported defaultImport mode', () => {
     expect(['orchestrator-only', 'full-crew']).toContain(manifest.orchestration?.defaultImport);
+  });
+
+  it('ORCH-MANIFEST-005: lists the crew agents crew.ts declares, orchestrator first (run `pnpm emit:import-manifest`)', () => {
+    expect(manifest.orchestration?.agents).toEqual(readCrewAgents());
+    expect(manifest.orchestration?.agents?.[0]?.id).toBe(ORCHESTRATOR_ID);
+    // The template's own builder runs only in its own mode; it is never a crew member.
+    expect(manifest.orchestration?.agents?.map((a) => a.id)).not.toContain('scaffold-builder');
+  });
+
+  it('ORCH-MANIFEST-006: reads an agent id from a constant and the default of a computed name', () => {
+    expect(
+      readAgentDeclaration(
+        "const AGENT_ID = 'brief-agent';\nnew Agent({\n  id: AGENT_ID,\n  name: brief ? `${brief.title} Assistant` : 'Brief Agent',\n});",
+      ),
+    ).toEqual({ id: 'brief-agent', name: 'Brief Agent' });
+    expect(() => readAgentDeclaration('new Agent({\n  id: makeId(),\n});')).toThrow(
+      /cannot name it/,
+    );
   });
 
   it('the emitter regex reads the same ORCHESTRATOR_ID the runtime imports', () => {

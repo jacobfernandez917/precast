@@ -107,6 +107,8 @@ Precast remains the single source repository. `PRECAST_AGENT_MODE=project` (the 
 
 The builder has no free-form command tool. Its workflow is fixed to clone this Precast repository, run the non-interactive bootstrap, run `pnpm verify:poc`, and run `pnpm build`, returning the output of each completed step. It creates no remote repository. Its Computer proposal requests only `github.com` and `registry.npmjs.org` for the template and dependencies, plus the `precast_project_setup` secret alias for connected scaffolding. AgentBase scopes the Computer proposal to the `scaffold-builder` agent id, so importing the same repository in normal project mode does not grant Computer access to the placeholder or project agents.
 
+`agentbase.import.json` names the crew's agents under `orchestration.agents` (written by `pnpm emit:import-manifest` from `crew.ts`), so AgentBase's import lists each member before the build and lets you register the full crew, some members, or only the orchestrator.
+
 The builder's streamed replies (`message/stream`) carry its answer whole: the text is held until the turn ends, cleaned of internal markers, and sent as one artifact update before the closing frame.
 
 ---

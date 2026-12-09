@@ -74,6 +74,9 @@ expectation of no secret aliases after T-341. It now pins exactly `precast_proje
 Raya card 446 (2026-12-09): AGT-062 added (5 cases, 4 fail against the previous A2UI middleware).
 Agents 341 passed with 1 skip; typecheck and lint clean on the changed files. Web was not touched.
 
+AgentBase card 452 (2026-12-09): ORCH-MANIFEST-005/006 added; `orchestration-manifest.spec.ts`,
+`crew.spec.ts` and web `import-manifest.spec.ts` pass (16), agents and web typecheck clean.
+
 The web baseline also covers Tiptap-to-Markdown serialization, keyboard send/newline behavior,
 semantic GFM rendering, safe external links and inert raw HTML in autonomous browser tests.
 
