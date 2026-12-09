@@ -47,6 +47,10 @@ text deltas, and Mastra 1.78 closes a stream with no text of its own (Raya card 
 `pnpm emit:import-manifest` names the crew's agents under `orchestration.agents`, so AgentBase's
 import shows each member before the build (AgentBase card 452, ORCH-MANIFEST-005/006).
 
+A failed AgentBase sign-in is now reported as one, not as a missing agent: discovery's token
+failure reads "This app could not sign in to AgentBase.", and token failures carry a `reason`
+(AgentBase card 453, WEB-057).
+
 Use this document for the derived project's own continuity. Maintainer session notes, operational identifiers and internal validation reports belong in the separate maintainer workspace and require explicit approval before publication.
 
 ## 2. Next task (overwrite on each handoff)

@@ -77,6 +77,9 @@ Agents 341 passed with 1 skip; typecheck and lint clean on the changed files. We
 AgentBase card 452 (2026-12-09): ORCH-MANIFEST-005/006 added; `orchestration-manifest.spec.ts`,
 `crew.spec.ts` and web `import-manifest.spec.ts` pass (16), agents and web typecheck clean.
 
+AgentBase card 453 (2026-12-09): WEB-057 added; web suite 566 passed, 1 skipped (51 files), web
+typecheck clean.
+
 The web baseline also covers Tiptap-to-Markdown serialization, keyboard send/newline behavior,
 semantic GFM rendering, safe external links and inert raw HTML in autonomous browser tests.
 

@@ -135,4 +135,34 @@ describe('getAgentBaseAccessToken', () => {
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error).toBeTruthy();
   });
+
+  // WEB-057: an unreachable token endpoint is told apart from a refusal, and the log line names
+  // the network error and host, never the path or the client secret.
+  it('WEB-057: names why a token could not be had', async () => {
+    setConfig();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw Object.assign(new TypeError('fetch failed'), {
+          cause: { code: 'ENOTFOUND', message: 'getaddrinfo ENOTFOUND keycloak.example.com' },
+        });
+      }),
+    );
+    const unreachable = await getAgentBaseAccessToken();
+    expect(unreachable).toMatchObject({ ok: false, reason: 'unreachable' });
+    if (!unreachable.ok) {
+      expect(unreachable.error).toContain('keycloak.example.com');
+      expect(unreachable.error).toContain('ENOTFOUND');
+      expect(unreachable.error).not.toMatch(/app-client-secret|openid-connect/);
+    }
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('invalid_client', { status: 401 })),
+    );
+    expect(await getAgentBaseAccessToken()).toMatchObject({ ok: false, reason: 'refused' });
+
+    delete process.env.AGENTBASE_CLIENT_SECRET;
+    expect(await getAgentBaseAccessToken()).toMatchObject({ ok: false, reason: 'unconfigured' });
+  });
 });

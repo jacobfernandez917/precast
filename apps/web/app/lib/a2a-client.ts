@@ -201,6 +201,11 @@ export async function callAgent(
   }
 }
 
+function tokenFailure(agentId: string, detail: string): AgentReply {
+  log.warn({ agentId, detail }, 'A2A × could not get an AgentBase token');
+  return failure('agentbase', 502, 'This app could not sign in to AgentBase.', null);
+}
+
 function failure(via: A2aTransport, status: number, error: string, raw: unknown): AgentReply {
   return { ok: false, text: null, a2ui: [], error, status, via, raw };
 }
@@ -250,6 +255,8 @@ async function callViaAgentBase(
   // whoever runs the app and means nothing to the person chatting: log it,
   // show a sentence.
   const target = await resolveAgentUrl(agentId);
+  // Finding the address needs a token too; when that is what failed, say so, not "not found".
+  if (!target.ok && target.stage === 'token') return tokenFailure(agentId, target.error);
   if (!target.ok) {
     log.warn({ agentId, detail: target.error }, 'A2A × agent address not found on AgentBase');
     return failure('agentbase', 502, 'This page cannot reach your agent on AgentBase yet.', null);
@@ -257,10 +264,7 @@ async function callViaAgentBase(
   const url = target.url;
 
   const tokenResult = await getAgentBaseAccessToken();
-  if (!tokenResult.ok) {
-    log.warn({ agentId, detail: tokenResult.error }, 'A2A × could not get an AgentBase token');
-    return failure('agentbase', 502, 'This app could not sign in to AgentBase.', null);
-  }
+  if (!tokenResult.ok) return tokenFailure(agentId, tokenResult.error);
 
   // AgentBase's per-agent proxy takes the raw A2A envelope as the body (org +
   // agent are already in the URL) — the same one direct mode sends to Mastra.

@@ -73,6 +73,30 @@ describe('callAgent — proxy mode (AgentBase)', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
+  // WEB-057: discovery needs a token too. When that is what failed, the reply says the app could
+  // not sign in, not that the agent's address is missing.
+  it('WEB-057: a token failure while finding the agent reads as a sign-in failure', async () => {
+    const before = process.env.AGENTBASE_URL;
+    delete process.env[AGENT_URL_VAR];
+    process.env.AGENTBASE_URL = 'https://agentbase.acme.dev';
+    mockedGetToken.mockResolvedValue({
+      ok: false,
+      reason: 'unreachable',
+      error: 'AgentBase token endpoint keycloak.acme.dev could not be reached (ENOTFOUND).',
+    });
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    try {
+      const reply = await callAgent('example-agent', 'hi');
+      expect(reply.ok).toBe(false);
+      expect(reply.error).toBe('This app could not sign in to AgentBase.');
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      if (before === undefined) delete process.env.AGENTBASE_URL;
+      else process.env.AGENTBASE_URL = before;
+    }
+  });
+
   it('derives the env var name from the agent id (uppercase, non-alphanumeric -> _)', async () => {
     process.env.AGENTBASE_AGENT_URL_SLACK_DAILY_DIGEST =
       'https://agentbase.acme.dev/proxy/a2a/acme/slack-daily-digest-73a6577a';
@@ -90,7 +114,11 @@ describe('callAgent — proxy mode (AgentBase)', () => {
   });
 
   it('surfaces a token-mint failure without calling fetch', async () => {
-    mockedGetToken.mockResolvedValue({ ok: false, error: 'Application credentials not set' });
+    mockedGetToken.mockResolvedValue({
+      ok: false,
+      reason: 'unconfigured',
+      error: 'Application credentials not set',
+    });
     const fetchSpy = vi.fn();
     vi.stubGlobal('fetch', fetchSpy);
 

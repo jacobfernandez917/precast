@@ -36,7 +36,14 @@ const REFRESH_SKEW_MS = 30_000;
 
 let cached: CachedToken | null = null;
 
-export type AccessTokenResult = { ok: true; accessToken: string } | { ok: false; error: string };
+/**
+ * Why a token could not be had: the variables are missing, the token endpoint could not be
+ * reached (DNS, connection, TLS), or it answered with an error (wrong secret, unknown client).
+ */
+export type TokenFailureReason = 'unconfigured' | 'unreachable' | 'refused';
+
+export type AccessTokenResult =
+  { ok: true; accessToken: string } | { ok: false; error: string; reason: TokenFailureReason };
 
 export async function getAgentBaseAccessToken(): Promise<AccessTokenResult> {
   const now = Date.now();
@@ -51,6 +58,7 @@ export async function getAgentBaseAccessToken(): Promise<AccessTokenResult> {
   if (!tokenUrl || !clientId || !clientSecret) {
     return {
       ok: false,
+      reason: 'unconfigured',
       error:
         'AgentBase is enabled but AGENTBASE_TOKEN_URL / AGENTBASE_CLIENT_ID / AGENTBASE_CLIENT_SECRET ' +
         'are not fully set. Create an Application in AgentBase Studio and copy its credentials, ' +
@@ -73,7 +81,11 @@ export async function getAgentBaseAccessToken(): Promise<AccessTokenResult> {
     if (!res.ok) {
       const body = await res.text().catch(() => '');
       log.error({ status: res.status, body: body.slice(0, 300) }, 'AgentBase token mint failed');
-      return { ok: false, error: `AgentBase token request failed (HTTP ${res.status}).` };
+      return {
+        ok: false,
+        reason: 'refused',
+        error: `AgentBase token request failed (HTTP ${res.status}).`,
+      };
     }
 
     const json = (await res.json()) as TokenResponse;
@@ -81,8 +93,27 @@ export async function getAgentBaseAccessToken(): Promise<AccessTokenResult> {
     log.debug({ expiresInSec: json.expires_in }, 'AgentBase ← access token minted');
     return { ok: true, accessToken: cached.accessToken };
   } catch (err) {
-    log.error({ err: (err as Error).message }, 'AgentBase token mint threw');
-    return { ok: false, error: 'AgentBase token request threw an error — see server logs.' };
+    // Node's fetch says only "fetch failed"; the cause names the network error (ENOTFOUND,
+    // ECONNREFUSED, a certificate code). The token URL's host is not a secret; its path and the
+    // client credentials stay out of the log.
+    const cause = (err as { cause?: { code?: string; message?: string } }).cause;
+    log.error(
+      { err: (err as Error).message, cause: cause?.code ?? cause?.message, host: hostOf(tokenUrl) },
+      'AgentBase token endpoint unreachable',
+    );
+    return {
+      ok: false,
+      reason: 'unreachable',
+      error: `AgentBase token endpoint ${hostOf(tokenUrl)} could not be reached (${cause?.code ?? 'fetch failed'}).`,
+    };
+  }
+}
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return '(invalid AGENTBASE_TOKEN_URL)';
   }
 }
 

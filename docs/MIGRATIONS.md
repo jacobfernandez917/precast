@@ -122,6 +122,28 @@ says so** — silence means the entry is incomplete, not that there's nothing to
   **Verify.** The command(s) that prove the upgrade landed.
 -->
 
+## Unreleased: a failed AgentBase sign-in is no longer reported as a missing agent
+
+**What changed.** Finding an agent's address on AgentBase needs a token first. When the token
+request failed, the web app logged "A2A × agent address not found on AgentBase" and showed
+"This page cannot reach your agent on AgentBase yet.", which reads as an access problem. It now
+logs "A2A × could not get an AgentBase token" and shows "This app could not sign in to
+AgentBase.", the same as a token failure later in the call. An unreachable token endpoint logs
+"AgentBase token endpoint unreachable" with the network error (`ENOTFOUND`, `ECONNREFUSED`, a
+certificate code) and the endpoint's host, never its path or the client secret.
+`getAgentBaseAccessToken()` failures now carry `reason`: `unconfigured`, `unreachable` or
+`refused`.
+
+**Handled by `pnpm precast:update`.** `apps/web/app/lib/agentbase-auth.ts`,
+`apps/web/app/lib/agentbase-discovery.ts`, `apps/web/app/lib/a2a-client.ts` and their specs.
+
+**Manual steps.** None, unless the project builds its own `{ ok: false, error }` token result
+(a test mock, say): add a `reason`, or TypeScript will ask for one.
+
+**Advisory files touched.** None.
+
+**Verify.** `pnpm --filter @precast/web test -- agentbase-auth.spec.ts a2a-client.spec.ts`
+
 ## Unreleased: the crew's agents are named in `agentbase.import.json`
 
 **What changed.** `pnpm emit:import-manifest` now writes `orchestration.agents`: the crew's

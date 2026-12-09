@@ -39,10 +39,12 @@ interface AgentRoute {
   url: string;
 }
 
-export type DiscoveryResult =
-  { ok: true; routes: Map<string, AgentRoute> } | { ok: false; error: string };
+/** `stage: 'token'` when the failure was getting an AgentBase token, not finding the agent. */
+type DiscoveryFailure = { ok: false; error: string; stage?: 'token' };
 
-export type ResolveResult = { ok: true; url: string } | { ok: false; error: string };
+export type DiscoveryResult = { ok: true; routes: Map<string, AgentRoute> } | DiscoveryFailure;
+
+export type ResolveResult = { ok: true; url: string } | DiscoveryFailure;
 
 /** Slugs change only on re-import, so a long TTL is safe; a miss forces a refresh anyway. */
 const TTL_MS = 10 * 60_000;
@@ -181,7 +183,7 @@ async function runDiscovery(): Promise<DiscoveryResult> {
   }
 
   const tokenResult = await getAgentBaseAccessToken();
-  if (!tokenResult.ok) return { ok: false, error: tokenResult.error };
+  if (!tokenResult.ok) return { ok: false, error: tokenResult.error, stage: 'token' };
   const token = tokenResult.accessToken;
 
   const listed = await callNativeTool(base, token, 'agentbase.list_subscriptions');
@@ -283,12 +285,12 @@ export async function resolveAgentUrl(agentId: string): Promise<ResolveResult> {
   if (override) return { ok: true, url: override };
 
   let result = await discoverAgentRoutes();
-  if (!result.ok) return { ok: false, error: result.error };
+  if (!result.ok) return result;
 
   let route = result.routes.get(agentId);
   if (!route) {
     result = await discoverAgentRoutes(true);
-    if (!result.ok) return { ok: false, error: result.error };
+    if (!result.ok) return result;
     route = result.routes.get(agentId);
   }
 
