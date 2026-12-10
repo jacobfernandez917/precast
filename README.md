@@ -188,13 +188,19 @@ pnpm verify                                                        # what CI run
 gh repo create <project-name> --private --source=. --remote=origin --push
 ```
 
-Then, in Studio: a **Variables** namespace for the project with `DATABASE_URL` set in the Production environment (the hosted container does not read your `.env`); **Agents → Import from Repo** with the GitHub App installed on the repository; once the build finishes, subscribe your Application to the new listing. Finally switch the local web app to the hosted agents in `.env`:
+Once, in Studio: a **Variables** namespace for the project with `DATABASE_URL` set in the Production environment (the hosted container does not read your `.env`), and, for a private repository, a GitHub App connection installed on it. Then one command does the rest:
+
+```bash
+pnpm agentbase:import --variables="<namespace>"
+```
+
+It opens AgentBase's sign-in in your browser, imports the repository, waits for the build, publishes each agent inside your organization and subscribes your Application to it. You sign in as yourself each time: AgentBase accepts an import from a person, never from the Application's secret, and nothing from `.env` is sent. The same steps by hand are **Agents → Import from Repo** in Studio, then subscribing your Application to the new listing. Finally switch the local web app to the hosted agents in `.env`:
 
 ```
 PRECAST_LOCAL_AGENTS=0
 ```
 
-and `pnpm poc` again (it now starts only the web app; `pnpm poc agents` still runs the local copy for Studio); the chat label changes from "direct A2A" to "via AgentBase proxy". A new commit is not deployed on its own: push, then **Pull latest & redeploy** on the agent's page. Every step, including the "you host it" alternative, is in [docs/INTEGRATION_AGENTBASE.md](docs/INTEGRATION_AGENTBASE.md) §4.
+and `pnpm poc` again (it now starts only the web app; `pnpm poc agents` still runs the local copy for Studio); the chat label changes from "direct A2A" to "via AgentBase proxy". A new commit is not deployed on its own: push, then run `pnpm agentbase:import` again (it builds the new version and makes no second copy), or select **Pull latest & redeploy** on the agent's page. Every step, including the "you host it" alternative, is in [docs/INTEGRATION_AGENTBASE.md](docs/INTEGRATION_AGENTBASE.md) §4.
 
 ### 5. Update it
 

@@ -122,6 +122,25 @@ says so** — silence means the entry is incomplete, not that there's nothing to
   **Verify.** The command(s) that prove the upgrade landed.
 -->
 
+## Unreleased: put the project on AgentBase from the terminal
+
+**What changed.** Putting a project on AgentBase took a walk through Studio: import, wait, choose
+a model, publish, subscribe. `pnpm agentbase:import` now does those steps through AgentBase's own
+MCP tools. You sign in as yourself in the browser; the Application's secret cannot import. The
+Variables namespace and a private repository's source connection are still made in Studio. It
+needs an AgentBase that offers the import tools; on an older one the command says so and the
+Studio walkthrough still works. See `docs/INTEGRATION_AGENTBASE.md` §4A.
+
+**Handled by `pnpm precast:update`.** `scripts/agentbase-import.mjs`.
+
+**Manual steps.** None.
+
+**Advisory files touched.** `package.json`: add `"agentbase:import": "node scripts/agentbase-import.mjs"`
+to `scripts`. Copy `apps/web/test/agentbase-import.spec.ts` if you want the check (APP-037).
+
+**Verify.** `pnpm agentbase:import --status` signs you in and reads the import, or says there is
+none yet.
+
 ## Unreleased: the Scaffold Builder in Slack says where to build
 
 **What changed.** In Slack the Scaffold Builder used to fail every setup step with "Read the PRD

@@ -281,6 +281,24 @@ No deploy, no `POST /agents`, no reachable URL to stand up — AgentBase does it
 
 The repo needs no changes to be import-ready — Precast ships the manifest and a Dockerfile that already match the contract.
 
+#### From the terminal instead: `pnpm agentbase:import`
+
+The same import without opening the Studio import pages. It calls AgentBase's own MCP tools (`agentbase.import_agent`, `agentbase.get_agent_import`, `agentbase.set_agent_model`, `agentbase.publish_agent`, `agentbase.subscribe`), so it can do only what your role can do in Studio.
+
+```bash
+pnpm agentbase:import --variables="<namespace>"   # first import
+pnpm agentbase:import                             # later: build the new version
+pnpm agentbase:import --status                    # where the import stands; changes nothing
+```
+
+- **You sign in as yourself, each time.** The command opens AgentBase's sign-in page in the browser (PKCE on `http://localhost:33418/callback`, no secret). AgentBase refuses these tools to an Application token, so the client secret in `.env` cannot import or publish. The token stays in the process and is not written anywhere.
+- **No value from `.env` is sent.** The values in `requiredEnv` stay in a Variables namespace made in Studio (§4B); `--variables` attaches it by name. Several namespaces are separated with commas.
+- **It builds what is pushed.** With uncommitted or unpushed changes it stops and says so. The branch you are on is the ref unless `--ref` names another.
+- **A second run is a new version**, not a second copy: the same repository and environment rebuilds the existing import. `--model=<slug>` on a later run changes the model.
+- **Publishing stays inside your organization.** Each agent is published organization-only and the Application from `pnpm connect` is subscribed to it (`--application=<slug>` names another). If subscribers would share something of yours, the command stops with the list and exit code 2; run it again with `--acknowledge-sharing` once you agree. A public listing with a price is still made in Studio.
+- **Still done in Studio:** the Variables namespace and its values, and the source connection for a private repository.
+- Other flags: `--org=<slug>` when you belong to several organizations, `--environment=<name>` (default Production), `--scope=organization` (default private to you), `--name=`, `--no-publish`, `--no-open`.
+
 Telemetry needs nothing either. At deploy AgentBase injects the `OTEL_*` settings (endpoint, a managed key valid for 90 days, `http/protobuf`, `OTEL_SERVICE_NAME=agent-<agentId>` and the `agentbase.*` resource attributes), and the agent's traces, metrics and logs appear on its **Telemetry** page in Studio (§7.13).
 
 ### 4B. Environment variables (Variables → namespaces → environments)

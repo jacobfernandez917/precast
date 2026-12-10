@@ -27,6 +27,7 @@
     "db:provision": "node scripts/provision-db.mjs",
     "setup:services": "node scripts/setup-services.mjs",
     "connect": "node scripts/connect-agentbase.mjs",
+    "agentbase:import": "node scripts/agentbase-import.mjs",
     "forget-secret": "node scripts/forget-secret.mjs",
     "dev": "turbo run dev",
     "dev:verbose": "turbo run dev:verbose",

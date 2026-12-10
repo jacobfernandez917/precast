@@ -86,6 +86,10 @@ agents typecheck and lint clean. Not yet run against a live Slack turn.
 AgentBase T-509 (2026-12-10): AGT-064 added; agents suite 360 passed, 1 skipped (37 files),
 agents typecheck clean.
 
+AgentBase T-515 (2026-12-10): APP-037 added (9 passed). `repo-hygiene.spec.ts` SMOKE-022 passes for
+the new script; SMOKE-019 fails on develop before this change too
+(`apps/agents/src/mastra/lib/app-check.spec.ts: precast`). AgentBase lab proof 16 of 16.
+
 The web baseline also covers Tiptap-to-Markdown serialization, keyboard send/newline behavior,
 semantic GFM rendering, safe external links and inert raw HTML in autonomous browser tests.
 
