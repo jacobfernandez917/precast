@@ -83,6 +83,9 @@ typecheck clean.
 AgentBase T-504 (2026-12-10): AGT-063 added; agents suite 357 passed, 1 skipped (37 files),
 agents typecheck and lint clean. Not yet run against a live Slack turn.
 
+AgentBase T-507 (2026-12-10): AGT-064 added; agents suite 360 passed, 1 skipped (37 files),
+agents typecheck clean.
+
 The web baseline also covers Tiptap-to-Markdown serialization, keyboard send/newline behavior,
 semantic GFM rendering, safe external links and inert raw HTML in autonomous browser tests.
 

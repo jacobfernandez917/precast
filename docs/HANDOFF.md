@@ -55,6 +55,9 @@ Agents know when they answer in Slack: AgentBase's `agentbase/channel` metadata 
 request context, and `withChannelGuidance` gives every agent Slack writing rules on a Slack turn
 (AgentBase T-504, AGT-063).
 
+In Slack the Scaffold Builder no longer fails setup on a PRD nobody attached, and says that
+building happens in Raya, where its Computer runs (AgentBase T-507, AGT-064).
+
 Use this document for the derived project's own continuity. Maintainer session notes, operational identifiers and internal validation reports belong in the separate maintainer workspace and require explicit approval before publication.
 
 ## 2. Next task (overwrite on each handoff)

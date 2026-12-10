@@ -122,6 +122,21 @@ says so** — silence means the entry is incomplete, not that there's nothing to
   **Verify.** The command(s) that prove the upgrade landed.
 -->
 
+## Unreleased: the Scaffold Builder in Slack says where to build
+
+**What changed.** In Slack the Scaffold Builder used to fail every setup step with "Read the PRD
+from its signed-in Raya conversation", even when nobody mentioned a PRD: with PRD building on,
+each step looked for a pending PRD, and that lookup needs a Raya conversation. Now no PRD is
+pending outside Raya, reading one in Slack is refused with the reason, and the builder is told on
+Slack turns that building runs on the person's Raya Computer, so it settles the choices and points
+them to Raya. `withChannelGuidance` takes an optional second argument for an agent's own Slack-only
+limits.
+
+**Handled by `pnpm precast:update`.** None: the change is under `apps/agents/`.
+
+**Manual steps.** In a derived project with its own builder, copy `inRayaConversation()` from
+`lib/request-context.ts` and the early return in `pendingPrdDraft()` from `lib/prd-drafts.ts`.
+
 ## Unreleased: agents know when they answer in Slack
 
 **What changed.** AgentBase connects an agent to Slack: an `@mention`, a reply in the agent's

@@ -92,10 +92,21 @@ export function currentInboundText(): string {
   return storage.getStore()?.inboundText ?? '';
 }
 
+/**
+ * Whether this turn comes from a signed-in Raya conversation, the only place a PRD can be attached
+ * and a build can run on the person's Raya Computer. A Slack turn is not one (T-507).
+ */
+export function inRayaConversation(): boolean {
+  const proof = currentAgentBaseProof();
+  return !!proof.rayaUserDelegation && !!proof.agentbaseChain;
+}
+
+export const OUTSIDE_RAYA =
+  'This works only in a signed-in Raya conversation. Slack and other channels do not pass attachments or Raya Computer access to the agent.';
+
 export function currentRayaScopeKey(): string {
   const proof = currentAgentBaseProof();
-  if (!proof.rayaUserDelegation || !proof.agentbaseChain)
-    throw new Error('Read the PRD from its signed-in Raya conversation.');
+  if (!proof.rayaUserDelegation || !proof.agentbaseChain) throw new Error(OUTSIDE_RAYA);
   // Authentication is the proxy's job. Decode its already verified header only
   // to scope storage; a message body never chooses the person or room.
   const claims = z

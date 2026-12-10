@@ -181,7 +181,7 @@ export async function scaffoldProject(
   const proof = currentAgentBaseProof();
   if (!proof.rayaUserDelegation || !proof.agentbaseChain) {
     throw new Error(
-      'Scaffolding must be requested from a Raya conversation with approved Computer access.',
+      'Building runs on your Raya Computer, so it has to be asked for in a Raya conversation, where you approve that access. Ask the Scaffold Builder in Raya with the same choices. No project was created.',
     );
   }
   // T-349: from here the draft is this project's brief, so another project cannot reuse it.

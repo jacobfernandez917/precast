@@ -1,4 +1,5 @@
 import { Agent } from '@mastra/core/agent';
+import { currentChannel } from '../lib/request-context';
 import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
 import type { PrdBlueprint } from '@precast/shared';
@@ -71,6 +72,10 @@ export function preserveExplicitPrdLabels(
 export async function readPrd(input: z.input<typeof readPrdInput>) {
   if (resolveAgentMode() !== 'scaffold-builder' || process.env.PRECAST_PRD_BUILD_ENABLED !== '1')
     throw new Error('PRD app building is not enabled for this builder.');
+  if (currentChannel()?.provider === 'slack')
+    throw new Error(
+      'A PRD is read only in a Raya conversation, where the PDF is attached. Slack does not pass attachments to the agent.',
+    );
   if (input.discard) {
     const draft = input.draftId ? await loadPrdDraft(input.draftId) : await pendingPrdDraft();
     if (!draft) throw new Error('There is no pending PRD to discard.');

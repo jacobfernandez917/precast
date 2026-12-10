@@ -865,6 +865,12 @@ that other people can read the thread. On the web nothing changes.
 instructions: withChannelGuidance('You are the …'),
 ```
 
+An agent that cannot do part of its job in Slack says so with a second argument, added only on Slack
+turns. The Scaffold Builder uses it: building runs on the person's Raya Computer from a Raya
+conversation, and Slack passes no attachments, so in Slack it settles the setup choices and tells
+the person to build in Raya. Outside a Raya conversation no PRD can be pending, so a setup step
+never fails on a PRD nobody mentioned (`inRayaConversation()` in `lib/request-context.ts`).
+
 The metadata is a formatting hint, never authority. It comes from the request body, so it must not
 decide who the person is or what they may do; identity stays with the headers AgentBase sets
 (§7.11).

@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { prdBlueprintSchema, parseApiEnv } from '@precast/shared';
-import { currentInboundText, currentRayaScopeKey } from './request-context';
+import { currentInboundText, currentRayaScopeKey, inRayaConversation } from './request-context';
 import { getMastraStore } from './storage';
 
 export const prdAnalysisSchema = z
@@ -111,6 +111,9 @@ export async function loadPrdDraft(id: string): Promise<PrdDraft> {
 }
 
 export async function pendingPrdDraft(): Promise<PrdDraft | undefined> {
+  // T-507: a PRD is saved only in a Raya conversation, so a turn from Slack has none pending.
+  // Asking for one used to throw, which blocked every plain setup step in Slack.
+  if (!inRayaConversation()) return undefined;
   const scope = prdScopeKey();
   const db = await table();
   const result = await db.pool.query(

@@ -96,3 +96,62 @@ describe('AGT-063 · agents know when they answer in Slack', () => {
     expect(seen).toEqual([{ provider: 'slack', conversation: 'dm' }, undefined, undefined]);
   });
 });
+
+/**
+ * AGT-064 (T-507): in Slack there is no Raya conversation, so no PRD can be pending and nothing can
+ * be built there. A plain setup step must not fail on a PRD the person never mentioned, and the
+ * builder says where building happens instead.
+ */
+describe('AGT-064 · the Scaffold Builder in Slack', () => {
+  it('has no pending PRD outside Raya, so setup steps never fail on one', async () => {
+    const { pendingPrdDraft } = await import('./prd-drafts');
+    const inSlack = { channel: { provider: 'slack', conversation: 'dm' } } as const;
+    await expect(runWithRequestContext(inSlack, () => pendingPrdDraft())).resolves.toBeUndefined();
+    await expect(runWithRequestContext({}, () => pendingPrdDraft())).resolves.toBeUndefined();
+    const { inRayaConversation } = await import('./request-context');
+    expect(runWithRequestContext(inSlack, inRayaConversation)).toBe(false);
+    expect(
+      runWithRequestContext(
+        { rayaUserDelegation: 'x.y.z', agentbaseChain: 'chain' },
+        inRayaConversation,
+      ),
+    ).toBe(true);
+  });
+
+  it('refuses to read a PRD in Slack and says why', async () => {
+    const previous = {
+      mode: process.env.PRECAST_AGENT_MODE,
+      prd: process.env.PRECAST_PRD_BUILD_ENABLED,
+    };
+    process.env.PRECAST_AGENT_MODE = 'scaffold-builder';
+    process.env.PRECAST_PRD_BUILD_ENABLED = '1';
+    try {
+      const { readPrd } = await import('../tools/read-prd');
+      await expect(
+        runWithRequestContext({ channel: { provider: 'slack', conversation: 'dm' } }, () =>
+          readPrd({}),
+        ),
+      ).rejects.toThrow(/only in a Raya conversation.*Slack does not pass attachments/);
+    } finally {
+      if (previous.mode === undefined) delete process.env.PRECAST_AGENT_MODE;
+      else process.env.PRECAST_AGENT_MODE = previous.mode;
+      if (previous.prd === undefined) delete process.env.PRECAST_PRD_BUILD_ENABLED;
+      else process.env.PRECAST_PRD_BUILD_ENABLED = previous.prd;
+    }
+  });
+
+  it('tells the builder in Slack, and only there, that building happens in Raya', async () => {
+    const { SCAFFOLD_IN_SLACK } = await import('../agents/scaffold-builder');
+    const instructions = withChannelGuidance('Base rules.', SCAFFOLD_IN_SLACK);
+    expect(instructions()).toBe('Base rules.');
+    const inSlack = runWithRequestContext(
+      { channel: { provider: 'slack', conversation: 'dm' } },
+      instructions,
+    );
+    expect(inSlack).toContain('In Slack you cannot build a project or read a PRD');
+    expect(inSlack).toContain('never say a PRD is missing when they did not mention one');
+    expect(inSlack.indexOf('This conversation is in Slack')).toBeLessThan(
+      inSlack.indexOf('In Slack you cannot build'),
+    );
+  });
+});

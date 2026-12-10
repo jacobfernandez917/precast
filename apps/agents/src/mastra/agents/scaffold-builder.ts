@@ -6,6 +6,15 @@ import { readPrdTool } from '../tools/read-prd';
 import { SCAFFOLD_BUILDER_AGENT_ID, scaffoldProjectTool } from '../tools/scaffold-project';
 import { withChannelGuidance } from '../lib/channel';
 
+/**
+ * T-507: building runs on the person's Raya Computer from a Raya conversation, and Slack passes no
+ * attachments, so in Slack the builder settles the choices and says where to build.
+ */
+export const SCAFFOLD_IN_SLACK =
+  'In Slack you cannot build a project or read a PRD: building runs on the person\u2019s Raya Computer from a Raya conversation, where they approve that access, and Slack does not pass attachments. ' +
+  'You can still settle the setup choices with prepare-precast-project. When they ask to build, or mention a PRD, say this once in plain words and tell them to ask the Scaffold Builder in Raya with the same choices. ' +
+  'Do not call scaffold-precast-project or read-precast-prd here, and never say a PRD is missing when they did not mention one.';
+
 export function createScaffoldBuilderAgent() {
   return new Agent({
     id: SCAFFOLD_BUILDER_AGENT_ID,
@@ -37,6 +46,7 @@ export function createScaffoldBuilderAgent() {
         'A public preview still needs the enabled gate and saved owner project preview approval. If either is missing, report the blocker; never invent a URL, ask for secrets, or silently claim preview success. ' +
         'When the tool returns a preview, show its exact public URL and expiry, tell the user to create an account or sign in, and explain that stopping the Computer or handing back control ends the preview. ' +
         'If Computer access is missing or a step fails, state the exact blocker and do not claim success.',
+      SCAFFOLD_IN_SLACK,
     ),
     model: resolveAgentModel(SCAFFOLD_BUILDER_AGENT_ID),
     tools: { readPrdTool, prepareScaffoldTool, scaffoldProjectTool },
