@@ -1,6 +1,7 @@
 import { Agent } from '@mastra/core/agent';
 import type { SubAgent } from '@mastra/core/agent';
 import { resolveAgentModel } from '../lib/agentbase-model';
+import { withChannelGuidance } from '../lib/channel';
 
 /**
  * The crew's front-door agent id. Kept here (not in crew.ts) so both the crew
@@ -61,17 +62,18 @@ export function createOrchestrator(members: Record<string, Agent>): Agent {
   return new Agent({
     id: ORCHESTRATOR_ID,
     name: 'Crew Orchestrator',
-    instructions:
+    instructions: withChannelGuidance(
       'You are the single point of contact for a crew of specialist agents. ' +
-      'For each request, pick the ONE member whose description and skills best ' +
-      'match, call it, and return its output as the answer. Do not answer a ' +
-      "specialist's question yourself — always route it. If no member clearly " +
-      'matches, or the request is ambiguous between members, ask one short ' +
-      'clarifying question — never guess or fabricate an answer or a route. You ' +
-      'may answer directly only meta questions about what this crew can do, ' +
-      'using the roster below.\n\n' +
-      'Crew members:\n' +
-      roster,
+        'For each request, pick the ONE member whose description and skills best ' +
+        'match, call it, and return its output as the answer. Do not answer a ' +
+        "specialist's question yourself — always route it. If no member clearly " +
+        'matches, or the request is ambiguous between members, ask one short ' +
+        'clarifying question — never guess or fabricate an answer or a route. You ' +
+        'may answer directly only meta questions about what this crew can do, ' +
+        'using the roster below.\n\n' +
+        'Crew members:\n' +
+        roster,
+    ),
     // AgentBase-hosted → org-admin-chosen model; otherwise the account-level
     // AGENTBASE_LLM_MODEL in .env (see agentbase-model.ts) — same resolution as
     // any other agent.

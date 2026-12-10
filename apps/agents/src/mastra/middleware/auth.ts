@@ -10,6 +10,7 @@ import {
 import { resolveAgentMode } from '../lib/agent-mode';
 import { sanitizeScaffoldReply } from '../lib/scaffold-reply';
 import { capturePrdAttachment } from '../lib/prd-drafts';
+import { channelFromMetadata, type ChannelSurface } from '../lib/channel';
 
 /**
  * Mastra Hono middleware with two jobs:
@@ -156,8 +157,19 @@ export function createAuthMiddleware() {
         .map((p) => p.text)
         .join('\n');
     }
+    // T-504: where the person is writing, read from the message metadata AgentBase sends. A
+    // formatting hint only, so a body is acceptable here as it never is for identity.
+    let channel: ChannelSurface | undefined;
+    if (c.req.path.startsWith('/api/a2a/') && c.req.raw?.method === 'POST') {
+      const body = (inboundBody ??
+        ((await c.req.raw
+          .clone()
+          .json()
+          .catch(() => null)) as typeof inboundBody)) as typeof inboundBody;
+      channel = channelFromMetadata(body?.params?.message?.metadata);
+    }
     await runWithRequestContext(
-      { onBehalfOf, rayaUserDelegation, agentbaseChain, inboundText },
+      { onBehalfOf, rayaUserDelegation, agentbaseChain, inboundText, channel },
       async () => {
         if (inboundBody?.params?.message && c.req.raw && rayaUserDelegation && agentbaseChain) {
           const identity = 'raya-scaffold:' + currentRayaScopeKey();

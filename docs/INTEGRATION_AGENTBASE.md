@@ -838,6 +838,37 @@ Current limits:
   logs and drops them.
 - Raya reads the 0.3 part shape (`kind: "data"`). On the A2A 1.0 wire the part has no `kind`.
 
+### 7.15 Answering in Slack: mentions, threads and direct messages
+
+Once a deployed agent is connected to Slack in AgentBase Studio (the agent's **Overview** →
+**Connect Slack**, from the manifest Studio gives you), people reach it three ways: an
+`@mention` in a channel, a reply in a thread the agent answered (no mention needed), or a direct
+message to the app. AgentBase runs the agent over A2A as the person who wrote, with one `contextId`
+per Slack thread, so memory follows the thread exactly as it follows a web conversation.
+
+Each Slack turn carries where the person is, in the message metadata:
+
+```json
+{ "agentbase/channel": { "provider": "slack", "conversation": "dm" } }
+```
+
+`conversation` is `dm` for a direct message and `channel` for a channel thread. The auth middleware
+reads it into the request context (`currentChannel()` in `lib/request-context.ts`), and every agent
+here builds its instructions with `withChannelGuidance(...)` from `lib/channel.ts`. On a Slack turn
+the agent is told to use Slack's formatting rather than Markdown, keep replies short, ask one
+question at a time, and never rely on a card, which Slack cannot show. In a channel it is also told
+that other people can read the thread. On the web nothing changes.
+
+**When you add an agent**, wrap its instructions the same way:
+
+```ts
+instructions: withChannelGuidance('You are the …'),
+```
+
+The metadata is a formatting hint, never authority. It comes from the request body, so it must not
+decide who the person is or what they may do; identity stays with the headers AgentBase sets
+(§7.11).
+
 ## 8. Source references
 
 **Precast**

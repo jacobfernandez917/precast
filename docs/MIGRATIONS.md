@@ -122,6 +122,34 @@ says so** — silence means the entry is incomplete, not that there's nothing to
   **Verify.** The command(s) that prove the upgrade landed.
 -->
 
+## Unreleased: agents know when they answer in Slack
+
+**What changed.** AgentBase connects an agent to Slack: an `@mention`, a reply in the agent's
+thread, or a direct message runs the agent over A2A, one `contextId` per Slack thread. Each Slack
+turn now carries `"agentbase/channel": { "provider": "slack", "conversation": "dm" | "channel" }`
+in the message metadata. The auth middleware reads it into the request context
+(`currentChannel()`), and every agent builds its instructions with `withChannelGuidance(...)`, so
+on a Slack turn it writes for Slack: Slack formatting, short replies, one question at a time, no
+cards. On the web nothing changes. See `docs/INTEGRATION_AGENTBASE.md` §7.15.
+
+**Handled by `pnpm precast:update`.** None: the change is under `apps/agents/`, which the sync
+does not manage.
+
+**Manual steps.**
+
+1. Copy `apps/agents/src/mastra/lib/channel.ts` and `channel.spec.ts` from this release.
+2. In `apps/agents/src/mastra/lib/request-context.ts`, add the `channel` field to
+   `RequestContext` and the `currentChannel()` accessor.
+3. In `apps/agents/src/mastra/middleware/auth.ts`, read `channelFromMetadata(...)` from the A2A
+   message metadata on `POST /api/a2a/*` and pass `channel` to `runWithRequestContext`.
+4. For each agent, wrap its instructions:
+   `instructions: withChannelGuidance(<the instructions you had>)`, importing
+   `withChannelGuidance` from `../lib/channel`.
+
+**Advisory files touched.** None.
+
+**Verify.** `pnpm --filter @precast/agents test -- channel.spec.ts auth.spec.ts`
+
 ## Unreleased: a failed AgentBase sign-in is no longer reported as a missing agent
 
 **What changed.** Finding an agent's address on AgentBase needs a token first. When the token

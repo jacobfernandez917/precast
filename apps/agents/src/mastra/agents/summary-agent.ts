@@ -1,6 +1,7 @@
 import { Agent } from '@mastra/core/agent';
 import { exampleTool } from '../tools/example-tool';
 import { resolveAgentModel } from '../lib/agentbase-model';
+import { withChannelGuidance } from '../lib/channel';
 
 const AGENT_ID = 'summary-agent';
 
@@ -27,9 +28,10 @@ export function createSummaryAgent() {
   return new Agent({
     id: AGENT_ID,
     name: 'Summary Agent',
-    instructions:
+    instructions: withChannelGuidance(
       'You are a placeholder assistant used to verify multi-agent wiring. ' +
-      'Summarize whatever text you are given in one short sentence.',
+        'Summarize whatever text you are given in one short sentence.',
+    ),
     model: resolveAgentModel(AGENT_ID),
     tools: { exampleTool },
   });

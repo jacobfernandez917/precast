@@ -80,6 +80,9 @@ AgentBase card 452 (2026-12-09): ORCH-MANIFEST-005/006 added; `orchestration-man
 AgentBase card 453 (2026-12-09): WEB-057 added; web suite 566 passed, 1 skipped (51 files), web
 typecheck clean.
 
+AgentBase T-504 (2026-12-10): AGT-063 added; agents suite 357 passed, 1 skipped (37 files),
+agents typecheck and lint clean. Not yet run against a live Slack turn.
+
 The web baseline also covers Tiptap-to-Markdown serialization, keyboard send/newline behavior,
 semantic GFM rendering, safe external links and inert raw HTML in autonomous browser tests.
 

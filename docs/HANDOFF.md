@@ -51,6 +51,10 @@ A failed AgentBase sign-in is now reported as one, not as a missing agent: disco
 failure reads "This app could not sign in to AgentBase.", and token failures carry a `reason`
 (AgentBase card 453, WEB-057).
 
+Agents know when they answer in Slack: AgentBase's `agentbase/channel` metadata reaches the
+request context, and `withChannelGuidance` gives every agent Slack writing rules on a Slack turn
+(AgentBase T-504, AGT-063).
+
 Use this document for the derived project's own continuity. Maintainer session notes, operational identifiers and internal validation reports belong in the separate maintainer workspace and require explicit approval before publication.
 
 ## 2. Next task (overwrite on each handoff)

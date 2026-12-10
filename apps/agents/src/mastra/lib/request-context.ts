@@ -50,6 +50,8 @@ export interface RequestContext {
   pendingCard?: unknown[];
   /** Raya handoffs `hand_off` made during this turn, taken once by the handoff middleware. */
   pendingHandoffs?: Array<{ to: string; request: string }>;
+  /** T-504: where the person is writing (Slack DM or channel), a formatting hint only. */
+  channel?: { provider: 'slack'; conversation: 'dm' | 'channel' } | undefined;
 }
 
 const storage = new AsyncLocalStorage<RequestContext>();
@@ -79,6 +81,11 @@ export function currentAgentBaseProof(): {
     rayaUserDelegation: store?.rayaUserDelegation,
     agentbaseChain: store?.agentbaseChain,
   };
+}
+
+/** T-504: the channel this turn came from (see lib/channel.ts), or `undefined` on the web. */
+export function currentChannel(): RequestContext['channel'] {
+  return storage.getStore()?.channel;
 }
 
 export function currentInboundText(): string {
