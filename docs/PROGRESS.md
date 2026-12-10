@@ -90,6 +90,9 @@ AgentBase T-515 (2026-12-10): APP-037 added (9 passed). `repo-hygiene.spec.ts` S
 the new script; SMOKE-019 fails on develop before this change too
 (`apps/agents/src/mastra/lib/app-check.spec.ts: precast`). AgentBase lab proof 16 of 16.
 
+AgentBase T-523 (2026-12-10): AGT-065 added; agents suite 362 passed, 1 skipped (37 files),
+agents typecheck and lint clean.
+
 The web baseline also covers Tiptap-to-Markdown serialization, keyboard send/newline behavior,
 semantic GFM rendering, safe external links and inert raw HTML in autonomous browser tests.
 

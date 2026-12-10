@@ -607,6 +607,16 @@ This is a **third, separate integration axis** from §7 (which covers Next ↔ M
 
 **Note the one-deploy lag:** a brand-new agent's own Mastra `id` isn't knowable to AgentBase until its first container boots and gets probed (for manifest-less repos) — so gateway wiring only takes effect starting from the deploy _after_ the agent is first known to the registry, once an admin has configured it. This is why the fail-fast is at **call time**, not boot time: crashing at construction would stop the container from booting and deadlock that first discovery deploy. It's a one-time bootstrapping gap per agent, not an ongoing one.
 
+**Who pays for the agent's model calls.** AgentBase charges a hosted agent's model use to the run
+that made it. It names the run in a signed `x-agentbase-chain` header on each request it sends the
+agent, and the auth middleware keeps it in the request context. `gatewayFetch` in
+`agentbase-model.ts` sends it back with every gateway call (AGT-065). Without it the usage has
+no payer: AgentBase holds it for review and refuses the agent's paid calls, image and video
+included, with `402 billing_allocation_unresolved` until an AgentBase administrator resolves it
+(AgentBase T-523). A run started in Studio, or through an Application of a member of the agent's
+organization, is charged to that organization; a run of anyone else is held. A project with its
+own model or image client must forward the header the same way, to AgentBase only.
+
 ---
 
 ### 7.10 Runtime MCP discovery for imported agents

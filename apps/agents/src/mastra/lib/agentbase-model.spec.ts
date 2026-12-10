@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AGENTBASE_CHAIN_HEADER, runWithRequestContext } from './request-context';
 import {
+  gatewayFetch,
   getAgentBaseToken,
   agentBaseIdentityKey,
   isAgentBaseLlmConfigured,
@@ -459,5 +461,54 @@ describe('resolveLlmBaseUrl', () => {
     process.env.AGENTBASE_LLM_MODEL = 'anthropic/claude-sonnet-5';
     vi.stubGlobal('fetch', mockRegistry());
     await expect(resolveLlmBaseUrl('example-agent')).rejects.toThrow(/AGENTBASE_URL/);
+  });
+});
+
+describe('gatewayFetch — the run a model call belongs to (AgentBase T-523)', () => {
+  function stubAgentBase() {
+    const sent: Array<{ url: string; headers: Headers }> = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (String(url).includes('/token')) {
+          return new Response(JSON.stringify({ access_token: 'jwt-1', expires_in: 1800 }), {
+            status: 200,
+          });
+        }
+        sent.push({ url: String(url), headers: new Headers(init?.headers) });
+        return new Response('{}', { status: 200 });
+      }),
+    );
+    return sent;
+  }
+
+  beforeEach(() => {
+    setConfig();
+    resetAgentBaseLlmTokenCacheForTests();
+    resetLlmBaseUrlCacheForTests();
+  });
+
+  it('AGT-065: forwards the chain AgentBase sent with the turn, to the gateway, with the agent token', async () => {
+    const sent = stubAgentBase();
+    await runWithRequestContext({ agentbaseChain: 'chain-proof' }, () =>
+      gatewayFetch('example-agent')('https://agentbase.invalid/llm/v1/chat/completions', {
+        method: 'POST',
+        body: '{}',
+      }),
+    );
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.url).toBe('https://agentbase.example.com/llm/v1/chat/completions');
+    expect(sent[0]!.headers.get(AGENTBASE_CHAIN_HEADER)).toBe('chain-proof');
+    expect(sent[0]!.headers.get('authorization')).toBe('Bearer jwt-1');
+  });
+
+  it('AGT-065: outside a turn there is no chain to send, and the call still goes out', async () => {
+    const sent = stubAgentBase();
+    await gatewayFetch('example-agent')('https://agentbase.invalid/llm/v1/chat/completions', {
+      method: 'POST',
+      body: '{}',
+    });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.headers.get(AGENTBASE_CHAIN_HEADER)).toBeNull();
   });
 });

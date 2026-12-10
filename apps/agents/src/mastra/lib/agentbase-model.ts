@@ -1,6 +1,7 @@
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
 import type { LanguageModelV4 } from '@ai-sdk/provider';
 import { createHash } from 'node:crypto';
+import { AGENTBASE_CHAIN_HEADER, currentAgentBaseProof } from './request-context';
 
 /**
  * ABIMP-LLM — lets the org admin choose which LLM (and key) an IMPORTED
@@ -359,6 +360,29 @@ function unconfiguredLocalModel(agentId: string): LanguageModelV4 {
 }
 
 /**
+ * The fetch behind an agent's gateway model: the real base URL, the agent's own token, and the
+ * run this call belongs to.
+ *
+ * AgentBase charges a hosted agent's model use to the run that made it, which it names in the
+ * signed `x-agentbase-chain` header it sends with each request to the agent. A model call without
+ * it has no payer: AgentBase holds the usage for review and refuses the agent's paid calls, image
+ * and video included, with `402 billing_allocation_unresolved` (AgentBase T-523). The URL is
+ * always the AgentBase gateway resolved above, so the chain goes nowhere else.
+ */
+export function gatewayFetch(agentId: string): typeof fetch {
+  return async (input, init) => {
+    const base = await resolveLlmBaseUrl(agentId);
+    const url = String(input instanceof Request ? input.url : input).replace(SENTINEL_BASE, base);
+    const token = await getAgentBaseToken(agentId);
+    const headers = new Headers(init?.headers);
+    headers.set('authorization', `Bearer ${token}`);
+    const { agentbaseChain } = currentAgentBaseProof();
+    if (agentbaseChain) headers.set(AGENTBASE_CHAIN_HEADER, agentbaseChain);
+    return fetch(url, { ...init, headers });
+  };
+}
+
+/**
  * The model an agent calls. Always the AgentBase gateway:
  *   - a per-agent model injected by AgentBase on a hosted container
  *     (AGENTBASE_LLM_MODEL_<AGENT>) wins, else the account-level
@@ -389,14 +413,7 @@ export function resolveAgentModel(agentId: string): LanguageModelV4 {
       // Real auth is injected per-request below — AgentBase resolves the org's
       // actual provider key server-side and it never reaches this container.
       apiKey: 'unused',
-      fetch: async (input, init) => {
-        const base = await resolveLlmBaseUrl(agentId);
-        const url = String(input).replace(SENTINEL_BASE, base);
-        const token = await getAgentBaseToken(agentId);
-        const headers = new Headers(init?.headers);
-        headers.set('authorization', `Bearer ${token}`);
-        return fetch(url, { ...init, headers });
-      },
+      fetch: gatewayFetch(agentId),
     });
     return provider(modelId);
   }

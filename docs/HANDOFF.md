@@ -62,6 +62,10 @@ building happens in Raya, where its Computer runs (AgentBase T-509, AGT-064).
 person signs in in the browser, and the command imports, builds, publishes inside the organization
 and subscribes the connected Application (AgentBase T-515, APP-037).
 
+A hosted agent's gateway model calls now forward the `x-agentbase-chain` AgentBase sent with the
+turn, so AgentBase can charge the run instead of holding the usage and refusing the agent's image
+calls with `402 billing_allocation_unresolved` (AgentBase T-523, AGT-065).
+
 Use this document for the derived project's own continuity. Maintainer session notes, operational identifiers and internal validation reports belong in the separate maintainer workspace and require explicit approval before publication.
 
 ## 2. Next task (overwrite on each handoff)

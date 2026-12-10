@@ -122,6 +122,39 @@ says so** — silence means the entry is incomplete, not that there's nothing to
   **Verify.** The command(s) that prove the upgrade landed.
 -->
 
+## Unreleased: hosted agents' model calls name the run that pays for them
+
+**What changed.** AgentBase charges a hosted agent's model use to the run that made it, named by
+the signed `x-agentbase-chain` header it sends with each request. Precast's gateway model did not
+send it back, so on AgentBase every chat call of a hosted agent was held with no payer, and the
+agent's paid calls were then refused: an image call answered `402 billing_allocation_unresolved`.
+`gatewayFetch` in `apps/agents/src/mastra/lib/agentbase-model.ts` now forwards it. See
+`docs/INTEGRATION_AGENTBASE.md` §7.9.
+
+**Handled by `pnpm precast:update`.** None: the change is under `apps/agents/`.
+
+**Manual steps.**
+
+1. In `apps/agents/src/mastra/lib/agentbase-model.ts`, import `AGENTBASE_CHAIN_HEADER` and
+   `currentAgentBaseProof` from `./request-context`, and in the gateway model's `fetch`, after the
+   `authorization` header, add:
+
+   ```ts
+   const { agentbaseChain } = currentAgentBaseProof();
+   if (agentbaseChain) headers.set(AGENTBASE_CHAIN_HEADER, agentbaseChain);
+   ```
+
+2. If the project makes its own calls to AgentBase (an image or video client, a raw `fetch` to
+   `/proxy/llm/...`), set the same header on them. Send it to AgentBase's own address only.
+3. Push and redeploy the import (**Pull latest & redeploy**, or `pnpm agentbase:import`).
+4. Usage held before the redeploy still blocks the agent's paid calls: ask an AgentBase
+   administrator to review the agent's billing suspense in HQ.
+
+**Advisory files touched.** None.
+
+**Verify.** `pnpm --filter agents test` (AGT-065), then one chat turn on AgentBase that makes an
+image: it answers instead of `402 billing_allocation_unresolved`.
+
 ## Unreleased: put the project on AgentBase from the terminal
 
 **What changed.** Putting a project on AgentBase took a walk through Studio: import, wait, choose
