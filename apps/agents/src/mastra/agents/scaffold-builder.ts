@@ -7,7 +7,7 @@ import { SCAFFOLD_BUILDER_AGENT_ID, scaffoldProjectTool } from '../tools/scaffol
 import { withChannelGuidance } from '../lib/channel';
 
 /**
- * T-507: building runs on the person's Raya Computer from a Raya conversation, and Slack passes no
+ * T-509: building runs on the person's Raya Computer from a Raya conversation, and Slack passes no
  * attachments, so in Slack the builder settles the choices and says where to build.
  */
 export const SCAFFOLD_IN_SLACK =

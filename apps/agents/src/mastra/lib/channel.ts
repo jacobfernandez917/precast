@@ -60,7 +60,7 @@ export function channelGuidance(channel: ChannelSurface | undefined = currentCha
 /**
  * An agent's instructions with the channel guidance appended on turns that come from Slack.
  * Pass the result as Mastra's `instructions`; it is read per turn, inside the request context.
- * `inSlack` adds what this agent in particular cannot do there (T-507).
+ * `inSlack` adds what this agent in particular cannot do there (T-509).
  */
 export function withChannelGuidance(instructions: string, inSlack?: string): () => string {
   return () => {

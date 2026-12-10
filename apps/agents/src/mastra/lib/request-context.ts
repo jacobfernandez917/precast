@@ -94,7 +94,7 @@ export function currentInboundText(): string {
 
 /**
  * Whether this turn comes from a signed-in Raya conversation, the only place a PRD can be attached
- * and a build can run on the person's Raya Computer. A Slack turn is not one (T-507).
+ * and a build can run on the person's Raya Computer. A Slack turn is not one (T-509).
  */
 export function inRayaConversation(): boolean {
   const proof = currentAgentBaseProof();

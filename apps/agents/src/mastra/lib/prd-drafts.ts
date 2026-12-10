@@ -111,7 +111,7 @@ export async function loadPrdDraft(id: string): Promise<PrdDraft> {
 }
 
 export async function pendingPrdDraft(): Promise<PrdDraft | undefined> {
-  // T-507: a PRD is saved only in a Raya conversation, so a turn from Slack has none pending.
+  // T-509: a PRD is saved only in a Raya conversation, so a turn from Slack has none pending.
   // Asking for one used to throw, which blocked every plain setup step in Slack.
   if (!inRayaConversation()) return undefined;
   const scope = prdScopeKey();
