@@ -112,6 +112,8 @@ preserve the PRD draft and return Configure project access. Later failures now r
 preservation/review result. Focused suites/typecheck/lint pass; full-gate and source-policy
 blockers are recorded above without claiming platform acceptance.
 
+Template capability: hosted media tools can use the AgentBase gateway helper to forward signed run context.
+
 ## 9. Cross-Tool Handoff Notes
 
 Record what the next contributor needs to continue the project, without copying internal operational evidence into the template.

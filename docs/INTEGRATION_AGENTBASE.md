@@ -614,8 +614,13 @@ agent, and the auth middleware keeps it in the request context. `gatewayFetch` i
 no payer: AgentBase holds it for review and refuses the agent's paid calls, image and video
 included, with `402 billing_allocation_unresolved` until an AgentBase administrator resolves it
 (AgentBase T-523). A run started in Studio, or through an Application of a member of the agent's
-organization, is charged to that organization; a run of anyone else is held. A project with its
-own model or image client must forward the header the same way, to AgentBase only.
+organization, is charged to that organization. A run of anyone else is held.
+
+For custom image or video tools, use `agentBaseMediaFetch(agentId, target, path, init)` from
+`agentbase-model.ts`. Pass the organization's registry slug as `target.organizationSlug` and
+the model variant's slug as `target.modelSlug`. The helper builds the route on the configured
+AgentBase gateway origin, adds the agent bearer and run context, and refuses redirects. It returns
+the gateway response so callers can handle provider-specific bodies and errors.
 
 ---
 

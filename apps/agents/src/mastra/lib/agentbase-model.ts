@@ -372,14 +372,53 @@ function unconfiguredLocalModel(agentId: string): LanguageModelV4 {
 export function gatewayFetch(agentId: string): typeof fetch {
   return async (input, init) => {
     const base = await resolveLlmBaseUrl(agentId);
-    const url = String(input instanceof Request ? input.url : input).replace(SENTINEL_BASE, base);
-    const token = await getAgentBaseToken(agentId);
-    const headers = new Headers(init?.headers);
-    headers.set('authorization', `Bearer ${token}`);
-    const { agentbaseChain } = currentAgentBaseProof();
-    if (agentbaseChain) headers.set(AGENTBASE_CHAIN_HEADER, agentbaseChain);
-    return fetch(url, { ...init, headers });
+    const source = String(input instanceof Request ? input.url : input);
+    const url = new URL(source.replace(SENTINEL_BASE, base));
+    if (url.origin !== new URL(base).origin) {
+      throw new Error('AgentBase model requests must stay on the configured gateway origin.');
+    }
+    const request = input instanceof Request ? new Request(url, input) : undefined;
+    return fetchModelGateway(agentId, request ?? url.href, init);
   };
+}
+
+/**
+ * Make an image or video request on the same AgentBase origin as the agent's chat gateway.
+ * Pass the model's registry organization and variant slugs, which can differ from the chat model.
+ */
+export async function agentBaseMediaFetch(
+  agentId: string,
+  target: { organizationSlug: string; modelSlug: string },
+  path: '/images/generations' | '/videos' | `/videos/${string}`,
+  init?: RequestInit,
+): Promise<Response> {
+  const origin = new URL(await resolveLlmBaseUrl(agentId)).origin;
+  const { organizationSlug, modelSlug } = target;
+  if (
+    ![organizationSlug, modelSlug].every((slug) => /^[a-zA-Z0-9_-]+$/.test(slug)) ||
+    !/^\/(?:images\/generations|videos(?:\/[a-zA-Z0-9_-]+(?:\/content)?)?)$/.test(path)
+  ) {
+    throw new Error('Invalid AgentBase media gateway target or path.');
+  }
+  const url = `${origin}/proxy/llm/${organizationSlug}/${modelSlug}/v1${path}`;
+  return fetchModelGateway(agentId, url, init);
+}
+
+async function fetchModelGateway(
+  agentId: string,
+  input: string | Request,
+  init?: RequestInit,
+): Promise<Response> {
+  const token = await getAgentBaseToken(agentId);
+  const headers = new Headers(
+    init?.headers ?? (input instanceof Request ? input.headers : undefined),
+  );
+  headers.set('authorization', `Bearer ${token}`);
+  const { agentbaseChain } = currentAgentBaseProof();
+  if (agentbaseChain) headers.set(AGENTBASE_CHAIN_HEADER, agentbaseChain);
+  else headers.delete(AGENTBASE_CHAIN_HEADER);
+  // Redirects must not forward agent credentials or signed run context to another origin.
+  return fetch(input, { ...init, headers, redirect: 'error' });
 }
 
 /**

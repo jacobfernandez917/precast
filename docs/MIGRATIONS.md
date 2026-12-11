@@ -135,17 +135,12 @@ agent's paid calls were then refused: an image call answered `402 billing_alloca
 
 **Manual steps.**
 
-1. In `apps/agents/src/mastra/lib/agentbase-model.ts`, import `AGENTBASE_CHAIN_HEADER` and
-   `currentAgentBaseProof` from `./request-context`, and in the gateway model's `fetch`, after the
-   `authorization` header, add:
-
-   ```ts
-   const { agentbaseChain } = currentAgentBaseProof();
-   if (agentbaseChain) headers.set(AGENTBASE_CHAIN_HEADER, agentbaseChain);
-   ```
-
-2. If the project makes its own calls to AgentBase (an image or video client, a raw `fetch` to
-   `/proxy/llm/...`), set the same header on them. Send it to AgentBase's own address only.
+1. Port the `agentbase-model.ts` gateway changes into the project's model helper. Capture
+   `AGENTBASE_CHAIN_HEADER` in the inbound auth middleware and expose the current turn's chain
+   through the existing request context.
+2. Use `agentBaseMediaFetch(agentId, { organizationSlug, modelSlug }, path, init)` for project-specific
+   image and video tools. Pass the registry slugs for that media model. The helper uses the configured
+   AgentBase gateway origin, forwards the agent bearer and signed run context, and refuses redirects.
 3. Push and redeploy the import (**Pull latest & redeploy**, or `pnpm agentbase:import`).
 4. Usage held before the redeploy still blocks the agent's paid calls: ask an AgentBase
    administrator to review the agent's billing suspense in HQ.

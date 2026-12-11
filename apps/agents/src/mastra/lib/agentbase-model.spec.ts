@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AGENTBASE_CHAIN_HEADER, runWithRequestContext } from './request-context';
 import {
+  agentBaseMediaFetch,
   gatewayFetch,
   getAgentBaseToken,
   agentBaseIdentityKey,
@@ -466,7 +467,8 @@ describe('resolveLlmBaseUrl', () => {
 
 describe('gatewayFetch — the run a model call belongs to (AgentBase T-523)', () => {
   function stubAgentBase() {
-    const sent: Array<{ url: string; headers: Headers }> = [];
+    const sent: Array<{ url: string; headers: Headers; redirect: RequestRedirect | undefined }> =
+      [];
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string, init?: RequestInit) => {
@@ -475,7 +477,11 @@ describe('gatewayFetch — the run a model call belongs to (AgentBase T-523)', (
             status: 200,
           });
         }
-        sent.push({ url: String(url), headers: new Headers(init?.headers) });
+        sent.push({
+          url: String(url),
+          headers: new Headers(init?.headers),
+          redirect: init?.redirect,
+        });
         return new Response('{}', { status: 200 });
       }),
     );
@@ -500,6 +506,39 @@ describe('gatewayFetch — the run a model call belongs to (AgentBase T-523)', (
     expect(sent[0]!.url).toBe('https://agentbase.example.com/llm/v1/chat/completions');
     expect(sent[0]!.headers.get(AGENTBASE_CHAIN_HEADER)).toBe('chain-proof');
     expect(sent[0]!.headers.get('authorization')).toBe('Bearer jwt-1');
+  });
+
+  it.each(['/images/generations', '/videos', '/videos/job_1/content'] as const)(
+    'T-533: forwards the run context to the media route %s',
+    async (path) => {
+      const sent = stubAgentBase();
+      await runWithRequestContext({ agentbaseChain: 'media-chain' }, () =>
+        agentBaseMediaFetch(
+          'example-agent',
+          { organizationSlug: 'acme', modelSlug: 'variant-1' },
+          path,
+        ),
+      );
+      expect(sent).toHaveLength(1);
+      expect(sent[0]?.url).toBe(`https://agentbase.example.com/proxy/llm/acme/variant-1/v1${path}`);
+      expect(sent[0]?.headers.get(AGENTBASE_CHAIN_HEADER)).toBe('media-chain');
+      expect(sent[0]?.redirect).toBe('error');
+    },
+  );
+
+  it('T-533: rejects a foreign gateway origin and a media path that escapes its route', async () => {
+    const sent = stubAgentBase();
+    await expect(gatewayFetch('example-agent')('https://foreign.test/v1')).rejects.toThrow(
+      /configured gateway origin/,
+    );
+    await expect(
+      agentBaseMediaFetch(
+        'example-agent',
+        { organizationSlug: 'acme', modelSlug: 'variant-1' },
+        '/videos/../chat',
+      ),
+    ).rejects.toThrow(/Invalid AgentBase media/);
+    expect(sent).toHaveLength(0);
   });
 
   it('AGT-065: outside a turn there is no chain to send, and the call still goes out', async () => {
