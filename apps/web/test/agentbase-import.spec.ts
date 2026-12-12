@@ -1,3 +1,7 @@
+import { execFileSync } from 'node:child_process';
+import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createServer } from 'node:http';
 import { describe, expect, it } from 'vitest';
 import {
@@ -538,6 +542,27 @@ describe('APP-038 hosted source lifecycle through an HTTP MCP simulation', () =>
 });
 
 describe('T-536 scaffold recovery and setup', () => {
+  it('prints lifecycle help before requiring a connected project', () => {
+    const project = mkdtempSync(join(tmpdir(), 'precast-import-help-'));
+    try {
+      const scripts = join(project, 'scripts');
+      cpSync(new URL('../../../scripts', import.meta.url), scripts, { recursive: true });
+      const help = execFileSync(
+        process.execPath,
+        [join(scripts, 'agentbase-import.mjs'), '--help'],
+        {
+          cwd: project,
+          encoding: 'utf8',
+          timeout: 3000,
+        },
+      );
+      expect(help).toContain('--github-setup');
+      expect(help).toContain('--update-variables');
+      expect(help).toContain('--rollback');
+    } finally {
+      rmSync(project, { recursive: true, force: true });
+    }
+  });
   it('opens the GitHub consent form on loopback for a new connection and resumes its exact ID', async () => {
     const id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
     const requests: Array<{ url: string; method: string | undefined; body: unknown }> = [];

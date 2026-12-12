@@ -104,6 +104,17 @@ says so** — silence means the entry is incomplete, not that there's nothing to
 
 ## 4. Releases
 
+## v0.14.1 — Offline help for the AgentBase import CLI (2026-12-13)
+
+**What changed.** `pnpm agentbase:import --help` now lists supported commands before reading
+project configuration or initiating sign-in.
+
+**Automatic.** Apply the managed script update with `pnpm precast:update --apply --ref=v0.14.1`.
+
+**Manual.** None.
+
+**Verify.** Run `pnpm agentbase:import --help` in an unconnected project.
+
 ## v0.14.0 — Hosted agent lifecycle through AgentBase Core MCP (2026-12-13)
 
 **What changed.** The scaffold and `pnpm agentbase:import` support private GitHub App setup

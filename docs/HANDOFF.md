@@ -12,7 +12,8 @@
 
 ## 1. Current state (overwrite on each handoff)
 
-Precast v0.14.0 packages the scaffold's T-536 hosted lifecycle commands. Use the release
+Precast v0.14.0 packages the scaffold's T-536 hosted lifecycle commands.
+Precast v0.14.1 adds offline command help. Use the release
 ledger for derived projects and update the Claude Code marketplace for the companion skill.
 The new commands require AgentBase T-536 support in the target environment.
 

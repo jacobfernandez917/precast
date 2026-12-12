@@ -7,6 +7,7 @@
 This file is the derived project's progress template. Keep Precast maintainer history and internal execution reports in the separate maintainer workspace. Publication of internal reports requires explicit user approval.
 
 Precast v0.14.0 adds commit-verified hosted deployment and recovery through AgentBase Core MCP.
+Precast v0.14.1 adds offline help for the import CLI.
 See the release ledger for upgrading from an earlier scaffold.
 
 The template now supports a credential-gated development preview inside Raya. Only one exact

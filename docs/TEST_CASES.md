@@ -344,3 +344,4 @@ successful rollback. See the [policy and rollback handoff](INTEGRATION_AGENTBASE
 ### T-536 release checks
 
 The CLI suite in `apps/web/test/agentbase-import.spec.ts` covers commit verification, hosted lifecycle controls and exact GitHub rollback. The manifest smoke verifies the version reported by `pnpm precast:version`.
+The CLI help test runs in an unconnected project.

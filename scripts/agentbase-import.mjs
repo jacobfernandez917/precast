@@ -900,6 +900,30 @@ export function repositoryState(root, run = git) {
 async function main() {
   const root = fileURLToPath(new URL('..', import.meta.url));
   const flags = parseFlags(process.argv.slice(2));
+  if (flags.help) {
+    console.log(`Usage: pnpm agentbase:import [options]
+
+Deploy pushed source:
+  --org=<slug> --environment=<name> --ref=<branch> --expect-commit=<sha>
+  --variables=<namespace> --model=<slug> --mcp-listings=<id,id>
+  --scope=private|organization --application=<slug> --no-publish
+
+Set up GitHub and Variables:
+  --github-installations | --github-repos --github-installation=<id>
+  --github-setup=<name> [--github-org=<owner>] | --github-resume=<id>
+  --list-variables | --create-variables=<name> | --update-variables=<id>
+  Use --variable-keys=<KEY,KEY> when creating or updating Variables.
+
+Operate a hosted source:
+  --status | --mcp-access | --deployments | --runtime=running|stopped
+  --resume | --disable-auto-deploy
+  --rollback=<deployment-id> --expected-active=<deployment-id>
+  Use --acknowledge-sharing only after reviewing the proposed sharing.
+
+  --no-open   Print the browser sign-in link instead of opening it.
+  --help      Show this help without signing in.`);
+    return;
+  }
   const envPath = `${root}.env`;
   const env = existsSync(envPath) ? parseEnvFile(readFileSync(envPath, 'utf8')) : {};
   if (isPlaceholder(env.AGENTBASE_URL) || isPlaceholder(env.AGENTBASE_TOKEN_URL)) {
