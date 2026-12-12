@@ -336,3 +336,7 @@ No live platform, credential, provider or database test was attempted. Neither V
 mocked Computer decisions establishes actual `node -e` permission. The authoritative public
 policy and a conditional rollback contract remain unverified. No synthetic test claims a
 successful rollback. See the [policy and rollback handoff](INTEGRATION_AGENTBASE.md#setup-preflight-and-platform-handoff).
+
+| Test ID | Contract                                                                                                                                                                                                                                          | Status                                              |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| APP-038 | Against a loopback MCP fixture, the CLI selects an installed private GitHub repository, follows its build with MCP settings, distinguishes pending requests from grants, and controls the same deployment. An explicit empty list removes grants. | Covered by `apps/web/test/agentbase-import.spec.ts` |

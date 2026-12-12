@@ -54,6 +54,9 @@ platform configuration, atomic credential binding and conditional Trash remain d
 
 ## 6. Test Coverage
 
+APP-038 covers private GitHub source discovery, first deployment with MCP selections, pending
+approval, deployment history, start/stop, and explicit grant removal using a loopback MCP fixture.
+
 Use `TEST_CASES.md` for test contracts. Record the checks run for this project's changes and their actual results.
 
 The scaffold baseline covers default frame denial, one exact approved Raya parent, unsafe-origin

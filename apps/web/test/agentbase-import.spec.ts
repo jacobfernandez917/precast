@@ -1,3 +1,4 @@
+import { createServer } from 'node:http';
 import { describe, expect, it } from 'vitest';
 import {
   CALLBACK_PORT,
@@ -353,5 +354,136 @@ describe('APP-037 pnpm agentbase:import: the Studio walkthrough, through the MCP
       status: true,
       variables: 'Claims Desk',
     });
+  });
+});
+
+describe('APP-038 hosted source lifecycle through an HTTP MCP simulation', () => {
+  it('discovers an installed private repository, waits for the build, verifies grants, and operates the same deployment', async () => {
+    const installation = 'ffffffff-0000-4000-8000-000000000001';
+    const activeMcp = 'ffffffff-0000-4000-8000-000000000002';
+    const approvalMcp = 'ffffffff-0000-4000-8000-000000000003';
+    let runtimeState = 'RUNNING';
+    let desired = [activeMcp, approvalMcp];
+    let built = false;
+    const fixture = fakeTools({
+      'agentbase.list_agent_import_github_installations': () => ({
+        body: { items: [{ id: installation, accountLogin: 'acme' }] },
+      }),
+      'agentbase.list_agent_import_github_repos': (args) => ({
+        body: { items: args.installationId === installation ? [{ url: REPO, private: true }] : [] },
+      }),
+      'agentbase.get_agent_import': () =>
+        built
+          ? { body: { ...SYNCED, runtimeState } }
+          : { isError: true, body: { error: 'source_import_not_found' } },
+      'agentbase.import_agent': () => {
+        built = true;
+        return { body: { ...SYNCED, building: true, status: 'BUILDING' } };
+      },
+      'agentbase.get_agent_import_mcp_access': () => ({
+        body: {
+          mcpListingIds: desired.filter((id) => id === activeMcp),
+          requestedListingIds: desired.filter((id) => id === approvalMcp),
+        },
+      }),
+      'agentbase.set_agent_import_mcp_access': (args) => {
+        desired = args.mcpListingIds as string[];
+        return { body: { granted: [], revoked: [activeMcp], requested: [], failed: [] } };
+      },
+      'agentbase.list_agent_import_deployments': () => ({
+        body: { items: [{ active: true, commitSha: SYNCED.commitSha }] },
+      }),
+      'agentbase.set_agent_import_runtime': (args) => {
+        runtimeState = String(args.state).toUpperCase();
+        return { body: { ...SYNCED, runtimeState } };
+      },
+    });
+    const server = createServer(async (req, res) => {
+      if (
+        req.method !== 'POST' ||
+        req.url !== '/mcp' ||
+        req.headers.authorization !== 'Bearer simulated-person'
+      ) {
+        res.writeHead(401).end();
+        return;
+      }
+      let request = '';
+      for await (const part of req) request += String(part);
+      const rpc = JSON.parse(request);
+      const r = await fixture.call(rpc.params.name, rpc.params.arguments);
+      res.writeHead(200, { 'content-type': 'application/json' }).end(
+        JSON.stringify({
+          jsonrpc: '2.0',
+          id: rpc.id,
+          result: { isError: r.isError, content: [{ type: 'text', text: JSON.stringify(r.body) }] },
+        }),
+      );
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    try {
+      const address = server.address();
+      if (!address || typeof address === 'string') throw new Error('Missing fixture address');
+      const log: string[] = [];
+      const execute = (flags: Record<string, string | boolean>) =>
+        runImport({
+          call: (name: string, args: Record<string, unknown>) =>
+            callTool({
+              apiUrl: `http://127.0.0.1:${address.port}`,
+              token: 'simulated-person',
+              name,
+              args,
+            }),
+          repoUrl: REPO,
+          flags,
+          log: (line: string) => log.push(line),
+          pollMs: 0,
+        });
+      await expect(execute({ 'github-installations': true })).resolves.toMatchObject({
+        details: { items: [{ id: installation }] },
+      });
+      await expect(
+        execute({ 'github-repos': true, 'github-installation': installation }),
+      ).resolves.toMatchObject({
+        details: { items: [{ url: REPO, private: true }] },
+      });
+      await expect(
+        execute({
+          scope: 'private',
+          'no-publish': true,
+          model: 'lab-model',
+          'github-installation': installation,
+          'mcp-listings': `${activeMcp},${approvalMcp}`,
+        }),
+      ).resolves.toMatchObject({ import: { commitSha: SYNCED.commitSha }, published: [] });
+      expect(
+        fixture.calls.find(({ name }) => name === 'agentbase.import_agent')?.args,
+      ).toMatchObject({
+        accessScope: 'private',
+        githubInstallationId: installation,
+        model: 'lab-model',
+        mcpListingIds: [activeMcp, approvalMcp],
+      });
+      expect(log.join('\n')).toContain(`awaiting publisher approval: ${approvalMcp}`);
+      await expect(execute({ deployments: true })).resolves.toMatchObject({
+        details: { items: [{ active: true, commitSha: SYNCED.commitSha }] },
+      });
+      await expect(execute({ runtime: 'stopped' })).resolves.toMatchObject({
+        import: { runtimeState: 'STOPPED' },
+      });
+      await expect(execute({ runtime: 'running' })).resolves.toMatchObject({
+        import: { runtimeState: 'RUNNING' },
+      });
+      await expect(execute({ 'mcp-access': true, 'mcp-listings': '' })).resolves.toMatchObject({
+        details: { revoked: [activeMcp] },
+      });
+      await expect(execute({ 'mcp-access': true })).resolves.toMatchObject({
+        details: { mcpListingIds: [], requestedListingIds: [] },
+      });
+      expect(fixture.names()).not.toContain('agentbase.publish_agent');
+    } finally {
+      await new Promise<void>((resolve, reject) =>
+        server.close((error) => (error ? reject(error) : resolve())),
+      );
+    }
   });
 });

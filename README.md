@@ -203,6 +203,11 @@ PRECAST_LOCAL_AGENTS=0
 
 and `pnpm poc` again (it now starts only the web app; `pnpm poc agents` still runs the local copy for Studio); the chat label changes from "direct A2A" to "via AgentBase proxy". A new commit is not deployed on its own: push, then run `pnpm agentbase:import` again (it builds the new version and makes no second copy), or select **Pull latest & redeploy** on the agent's page. Every step, including the "you host it" alternative, is in [docs/INTEGRATION_AGENTBASE.md](docs/INTEGRATION_AGENTBASE.md) §4.
 
+Before importing a private GitHub repository, use `pnpm agentbase:import --github-installations`
+and `--github-repos --github-installation=<id>` to choose a connection that can read it. For
+an existing import, `--mcp-access` lists grants and pending approvals, `--deployments` shows
+recent builds, and `--runtime=running` or `--runtime=stopped` controls the deployed agents.
+
 ### 5. Update it
 
 Precast keeps improving after you scaffold from it. `precast.lock.json` records which release

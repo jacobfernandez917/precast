@@ -4,7 +4,10 @@
  *
  *   pnpm agentbase:import                       # sign in, import, publish, subscribe
  *   pnpm agentbase:import --status              # where the import stands; changes nothing
- *   pnpm agentbase:import --variables="My Project" --model=<slug>
+ *   pnpm agentbase:import --variables="My Project" --model=<slug> --mcp-listings=<id,id>
+ *   pnpm agentbase:import --github-installations
+ *   pnpm agentbase:import --github-repos --github-installation=<id>
+ *   pnpm agentbase:import --mcp-access | --deployments | --runtime=running|stopped
  *   pnpm agentbase:import --org=<slug> --application=<slug> --scope=organization
  *   pnpm agentbase:import --acknowledge-sharing # after reading what subscribers would share
  *
@@ -91,7 +94,14 @@ export function signInUrl({ authorizeUrl, challenge, state, clientId = SIGN_IN_C
 }
 
 /** One MCP tool call. Returns the tool's own JSON and whether the tool called it an error. */
-export async function callTool({ apiUrl, token, name, args = {}, org, fetch = globalThis.fetch }) {
+export async function callTool({
+  apiUrl,
+  token,
+  name,
+  args = {},
+  org = /** @type {string | undefined} */ (undefined),
+  fetch = globalThis.fetch,
+}) {
   const api = apiUrl.replace(/\/+$/, '');
   let res;
   try {
@@ -148,6 +158,8 @@ const REFUSALS = {
     'This repository was imported by someone else, and a builder can rebuild only their own imports. Ask them or an admin.',
   organization_required: 'You belong to more than one organization. Run again with --org=<slug>.',
   organization_not_found: 'You are not an active member of that organization. Check --org.',
+  github_installation_required:
+    'Install an AgentBase GitHub App on the repository, then select it with --github-installation.',
   env_group_not_found:
     'No Variables namespace has that name. Create it in Studio (Variables), or check --variables.',
   model_not_found: 'Your organization has no model with that id or slug. Check --model.',
@@ -175,8 +187,8 @@ export async function runImport({
   call,
   repoUrl,
   flags = {},
-  clientId,
-  log = () => {},
+  clientId = /** @type {string | undefined} */ (undefined),
+  log = /** @type {(line: string) => void} */ (() => {}),
   sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
   pollMs = 5_000,
   timeoutMs = 20 * 60_000,
@@ -186,6 +198,39 @@ export async function runImport({
     if (r.isError) throw refusal(name, r.body);
     return r.body;
   };
+  const actions = [
+    'status',
+    'github-installations',
+    'github-repos',
+    'mcp-access',
+    'deployments',
+    'runtime',
+  ];
+  if (actions.filter((key) => flags[key] !== undefined).length > 1) {
+    throw new ImportError('Only one import action can run at a time.', 'Choose a single action.');
+  }
+  if (flags.runtime !== undefined && !['running', 'stopped'].includes(flags.runtime)) {
+    throw new ImportError('Invalid runtime state.', 'Use --runtime=running or --runtime=stopped.');
+  }
+  const githubInstallationId = flags['github-installation'];
+  const mcpListings = flags['mcp-listings'];
+  if (githubInstallationId === true || mcpListings === true) {
+    throw new ImportError(
+      'An import option is missing its value.',
+      'Use --github-installation=<id> or --mcp-listings=<id,id>.',
+    );
+  }
+  const mcpListingIds =
+    typeof mcpListings === 'string'
+      ? [
+          ...new Set(
+            mcpListings
+              .split(',')
+              .map((id) => id.trim())
+              .filter(Boolean),
+          ),
+        ]
+      : undefined;
   const environment = typeof flags.environment === 'string' ? flags.environment : 'Production';
 
   const who = await ok('agentbase.whoami', {});
@@ -199,10 +244,55 @@ export async function runImport({
   if (!organization) throw refusal('agentbase.whoami', { error: 'organization_required' });
   log(`Signed in as ${who.name ?? who.email ?? 'you'}, in ${organization.name}.`);
 
-  if (flags.status) {
-    const state = await ok('agentbase.get_agent_import', { repoUrl, environment });
-    log(`Import ${state.status}${state.buildError ? `: ${state.buildError}` : ''}.`);
-    return { status: state.status, import: state, published: [] };
+  const lookup = { repoUrl, environment };
+  if (flags['github-installations'] || flags['github-repos']) {
+    const details = flags['github-installations']
+      ? await ok('agentbase.list_agent_import_github_installations', {})
+      : await ok('agentbase.list_agent_import_github_repos', {
+          ...(githubInstallationId ? { installationId: githubInstallationId } : {}),
+        });
+    log(JSON.stringify(details, null, 2));
+    return { details, published: [] };
+  }
+
+  const getMcpAccess = (importId) => ok('agentbase.get_agent_import_mcp_access', { importId });
+  const setMcpAccess = (importId) =>
+    ok('agentbase.set_agent_import_mcp_access', { importId, mcpListingIds });
+  const controlExisting = flags.status || flags['mcp-access'] || flags.deployments || flags.runtime;
+  if (controlExisting) {
+    let state = await ok('agentbase.get_agent_import', lookup);
+    const { importId } = state;
+    let details;
+    if (flags['mcp-access']) {
+      if (mcpListingIds !== undefined) details = await setMcpAccess(importId);
+      else details = await getMcpAccess(importId);
+    }
+    if (flags.deployments)
+      details = await ok('agentbase.list_agent_import_deployments', { importId });
+    if (flags.runtime)
+      state = await ok('agentbase.set_agent_import_runtime', { importId, state: flags.runtime });
+    if (details) log(JSON.stringify(details, null, 2));
+    else
+      log(
+        `Import ${state.status}${state.runtimeState ? ` (${state.runtimeState})` : ''}${state.buildError ? `: ${state.buildError}` : ''}.`,
+      );
+    if (details?.failed?.length) {
+      throw new ImportError(
+        'Some MCP access changes failed.',
+        'Read the failed entries above and verify the current set with --mcp-access.',
+      );
+    }
+    return { status: state.status, import: state, details, published: [] };
+  }
+
+  // Only the first build accepts initial connection and MCP settings. Look up the
+  // import before sending these arguments so an ordinary repeat still redeploys in place.
+  let existing = false;
+  if (githubInstallationId || mcpListingIds !== undefined) {
+    const prior = await call('agentbase.get_agent_import', lookup);
+    if (!prior.isError) existing = true;
+    else if ((prior.body.error ?? prior.body.code) !== 'source_import_not_found')
+      throw refusal('agentbase.get_agent_import', prior.body);
   }
 
   const variables =
@@ -220,8 +310,10 @@ export async function runImport({
     ...(typeof flags.scope === 'string' ? { accessScope: flags.scope } : {}),
     ...(typeof flags.model === 'string' ? { model: flags.model } : {}),
     ...(variables.length ? { variables } : {}),
+    ...(!existing && githubInstallationId ? { githubInstallationId } : {}),
+    ...(!existing && mcpListingIds !== undefined ? { mcpListingIds } : {}),
   });
-  const newVersion = state.newVersion === true;
+  const newVersion = existing || state.newVersion === true;
   log(newVersion ? 'Building the new version.' : 'Importing.');
 
   const started = Date.now();
@@ -233,7 +325,7 @@ export async function runImport({
       );
     }
     await sleep(pollMs);
-    state = await ok('agentbase.get_agent_import', { repoUrl, environment });
+    state = await ok('agentbase.get_agent_import', lookup);
   }
   if (state.status !== 'SYNCED') {
     throw new ImportError(
@@ -250,6 +342,22 @@ export async function runImport({
     for (const agent of state.agents) {
       await ok('agentbase.set_agent_model', { agent: agent.id, model: flags.model });
     }
+  }
+
+  if (mcpListingIds !== undefined) {
+    const changes = newVersion ? await setMcpAccess(state.importId) : undefined;
+    const access = await getMcpAccess(state.importId);
+    const pending = mcpListingIds.filter((id) => access.requestedListingIds.includes(id));
+    const missing = mcpListingIds.filter(
+      (id) => !access.mcpListingIds.includes(id) && !pending.includes(id),
+    );
+    if (changes?.failed?.length || missing.length) {
+      throw new ImportError(
+        `MCP access could not be applied completely: ${JSON.stringify(changes?.failed?.length ? changes.failed : missing)}.`,
+        'Check --mcp-access before publishing or retrying.',
+      );
+    }
+    if (pending.length) log(`MCP access awaiting publisher approval: ${pending.join(', ')}.`);
   }
 
   const published = [];
@@ -437,11 +545,15 @@ async function main() {
       'Run `pnpm connect` first.',
     );
   }
-  const repo =
-    typeof flags['repo-url'] === 'string'
+  const discovery = flags['github-installations'] || flags['github-repos'];
+  const control =
+    discovery || flags.status || flags['mcp-access'] || flags.deployments || flags.runtime;
+  const repo = discovery
+    ? {}
+    : typeof flags['repo-url'] === 'string'
       ? { repoUrl: flags['repo-url'], dirty: false, unpushed: false }
       : repositoryState(root);
-  if (!flags.status && (repo.dirty || repo.unpushed)) {
+  if (!control && (repo.dirty || repo.unpushed)) {
     throw new ImportError(
       'There are changes AgentBase would not see.',
       'Commit and push first: AgentBase builds what is on the git host, not what is on this computer.',
@@ -449,7 +561,7 @@ async function main() {
   }
   if (!flags.ref && repo.branch && repo.branch !== 'HEAD') flags.ref = repo.branch;
 
-  if (!flags.status && existsSync(`${root}agentbase.import.json`)) {
+  if (!control && existsSync(`${root}agentbase.import.json`)) {
     const required =
       JSON.parse(readFileSync(`${root}agentbase.import.json`, 'utf8')).requiredEnv ?? [];
     if (required.length && typeof flags.variables !== 'string') {
