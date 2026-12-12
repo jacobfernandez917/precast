@@ -203,6 +203,11 @@ PRECAST_LOCAL_AGENTS=0
 
 and `pnpm poc` again (it now starts only the web app; `pnpm poc agents` still runs the local copy for Studio); the chat label changes from "direct A2A" to "via AgentBase proxy". A new commit is not deployed on its own: push, then run `pnpm agentbase:import` again (it builds the new version and makes no second copy), or select **Pull latest & redeploy** on the agent's page. Every step, including the "you host it" alternative, is in [docs/INTEGRATION_AGENTBASE.md](docs/INTEGRATION_AGENTBASE.md) §4.
 
+Create a Variables namespace with selected values from your local `.env` using
+`pnpm agentbase:import --create-variables="<namespace>" --variable-keys=DATABASE_URL`.
+The command sends only the selected values to AgentBase Variables and prints the namespace name.
+Then attach it to the import with `--variables="<namespace>"`.
+
 Before importing a private GitHub repository, use `pnpm agentbase:import --github-installations`
 and `--github-repos --github-installation=<id>` to choose a connection that can read it. For
 an existing import, `--mcp-access` lists grants and pending approvals, `--deployments` shows

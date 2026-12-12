@@ -5,6 +5,7 @@ import {
   ImportError,
   authorizeUrlFrom,
   callTool,
+  createVariables,
   httpsRepoUrl,
   parseFlags,
   pkcePair,
@@ -362,6 +363,8 @@ describe('APP-038 hosted source lifecycle through an HTTP MCP simulation', () =>
     const installation = 'ffffffff-0000-4000-8000-000000000001';
     const activeMcp = 'ffffffff-0000-4000-8000-000000000002';
     const approvalMcp = 'ffffffff-0000-4000-8000-000000000003';
+    const variableWrite: { org?: string; body?: unknown } = {};
+    const syntheticValue = 'postgresql://fixture:synthetic@db.example.invalid/project';
     let runtimeState = 'RUNNING';
     let desired = [activeMcp, approvalMcp];
     let built = false;
@@ -399,16 +402,24 @@ describe('APP-038 hosted source lifecycle through an HTTP MCP simulation', () =>
       },
     });
     const server = createServer(async (req, res) => {
-      if (
-        req.method !== 'POST' ||
-        req.url !== '/mcp' ||
-        req.headers.authorization !== 'Bearer simulated-person'
-      ) {
+      if (req.method !== 'POST' || req.headers.authorization !== 'Bearer simulated-person') {
         res.writeHead(401).end();
         return;
       }
       let request = '';
       for await (const part of req) request += String(part);
+      if (req.url === '/env-groups') {
+        variableWrite.org = String(req.headers['x-org-id']);
+        variableWrite.body = JSON.parse(request);
+        res
+          .writeHead(201, { 'content-type': 'application/json' })
+          .end(JSON.stringify({ id: 'namespace-1', vars: [{ valuePreview: '••••••••' }] }));
+        return;
+      }
+      if (req.url !== '/mcp') {
+        res.writeHead(404).end();
+        return;
+      }
       const rpc = JSON.parse(request);
       const r = await fixture.call(rpc.params.name, rpc.params.arguments);
       res.writeHead(200, { 'content-type': 'application/json' }).end(
@@ -424,11 +435,12 @@ describe('APP-038 hosted source lifecycle through an HTTP MCP simulation', () =>
       const address = server.address();
       if (!address || typeof address === 'string') throw new Error('Missing fixture address');
       const log: string[] = [];
+      const apiUrl = `http://127.0.0.1:${address.port}`;
       const execute = (flags: Record<string, string | boolean>) =>
         runImport({
           call: (name: string, args: Record<string, unknown>) =>
             callTool({
-              apiUrl: `http://127.0.0.1:${address.port}`,
+              apiUrl,
               token: 'simulated-person',
               name,
               args,
@@ -437,7 +449,43 @@ describe('APP-038 hosted source lifecycle through an HTTP MCP simulation', () =>
           flags,
           log: (line: string) => log.push(line),
           pollMs: 0,
+          setupVariables: (organizationId, name, environment) =>
+            createVariables({
+              apiUrl,
+              token: 'simulated-person',
+              organizationId,
+              name,
+              environment,
+              values: { DATABASE_URL: syntheticValue },
+            }),
         });
+      await expect(
+        execute({
+          'create-variables': 'Claims Desk',
+          org: 'pilot',
+          environment: 'Staging',
+        }),
+      ).resolves.toMatchObject({
+        details: { id: 'namespace-1', name: 'Claims Desk', environment: 'Staging' },
+      });
+      expect(variableWrite).toEqual({
+        org: 'org-2',
+        body: {
+          name: 'Claims Desk',
+          environments: ['Staging'],
+          vars: [
+            {
+              name: 'DATABASE_URL',
+              value: syntheticValue,
+              environment: 'Staging',
+              isSecret: true,
+              scope: 'both',
+            },
+          ],
+        },
+      });
+      expect(log.join('\n')).not.toContain(syntheticValue);
+      expect(JSON.stringify(fixture.calls)).not.toContain(syntheticValue);
       await expect(execute({ 'github-installations': true })).resolves.toMatchObject({
         details: { items: [{ id: installation }] },
       });

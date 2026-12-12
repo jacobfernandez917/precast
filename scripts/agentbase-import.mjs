@@ -5,6 +5,7 @@
  *   pnpm agentbase:import                       # sign in, import, publish, subscribe
  *   pnpm agentbase:import --status              # where the import stands; changes nothing
  *   pnpm agentbase:import --variables="My Project" --model=<slug> --mcp-listings=<id,id>
+ *   pnpm agentbase:import --create-variables=<namespace> --variable-keys=DATABASE_URL
  *   pnpm agentbase:import --github-installations
  *   pnpm agentbase:import --github-repos --github-installation=<id>
  *   pnpm agentbase:import --mcp-access | --deployments | --runtime=running|stopped
@@ -17,8 +18,9 @@
  *
  * You sign in as yourself, in the browser, each time: AgentBase accepts these tools from a
  * person only, never from the Application's client secret. The token lives in this process and
- * is never written anywhere. No value from .env is sent: the variables the agents need stay in a
- * Variables namespace you make once in Studio, and this command names it (`--variables`).
+ * is never written anywhere. Import calls only name the Variables namespace (`--variables`).
+ * An explicit --create-variables command can send selected .env values directly to the
+ * AgentBase Variables API; they never go through an MCP tool call.
  *
  * Nothing here is a new permission: AgentBase checks the same role Studio's import page does.
  */
@@ -148,6 +150,72 @@ export async function callTool({
   return { isError: body?.result?.isError === true, body: payload };
 }
 
+/** Create a dedicated Variables namespace using the same write-only API as Studio. */
+export async function createVariables({
+  apiUrl,
+  token,
+  organizationId,
+  name,
+  environment,
+  values,
+  fetch = globalThis.fetch,
+}) {
+  const url = new URL(apiUrl);
+  if (
+    url.protocol !== 'https:' &&
+    !(url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))
+  ) {
+    throw new ImportError(
+      'A secure AgentBase URL is required to send variable values.',
+      'Check AGENTBASE_URL in .env.',
+    );
+  }
+  const vars = Object.entries(values).map(([key, value]) => ({
+    name: key,
+    value,
+    environment,
+    isSecret: true,
+    scope: 'both',
+  }));
+  let response;
+  try {
+    response = await fetch(`${url.href.replace(/\/+$/, '')}/env-groups`, {
+      method: 'POST',
+      redirect: 'error',
+      headers: {
+        authorization: `Bearer ${token}`,
+        'x-org-id': organizationId,
+        'content-type': 'application/json',
+        accept: 'application/json',
+      },
+      body: JSON.stringify({ name, environments: [environment], vars }),
+    });
+  } catch {
+    throw new ImportError(
+      'Could not reach the AgentBase Variables API.',
+      'Check the connected AgentBase URL and try again.',
+    );
+  }
+  if (!response.ok) {
+    const hint =
+      response.status === 409
+        ? 'Choose a new namespace, or attach the existing one with --variables.'
+        : 'Check the environment, variable names and your Variables permissions in the selected organization.';
+    throw new ImportError(
+      `AgentBase refused to create the Variables namespace (HTTP ${response.status}).`,
+      hint,
+    );
+  }
+  const created = await response.json();
+  if (typeof created?.id !== 'string' || !created.id) {
+    throw new ImportError(
+      'AgentBase did not confirm the namespace ID.',
+      'Check Variables before trying again.',
+    );
+  }
+  return { id: created.id, name, environment };
+}
+
 const REFUSALS = {
   application_token_required:
     'This AgentBase does not offer the import tools to a personal sign-in yet. Use the Studio import instead.',
@@ -188,6 +256,9 @@ export async function runImport({
   repoUrl,
   flags = {},
   clientId = /** @type {string | undefined} */ (undefined),
+  setupVariables = /** @type {((organizationId: string, name: string, environment: string) => Promise<{ id: string; name: string; environment: string }>) | undefined} */ (
+    undefined
+  ),
   log = /** @type {(line: string) => void} */ (() => {}),
   sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
   pollMs = 5_000,
@@ -200,6 +271,7 @@ export async function runImport({
   };
   const actions = [
     'status',
+    'create-variables',
     'github-installations',
     'github-repos',
     'mcp-access',
@@ -243,6 +315,22 @@ export async function runImport({
   }
   if (!organization) throw refusal('agentbase.whoami', { error: 'organization_required' });
   log(`Signed in as ${who.name ?? who.email ?? 'you'}, in ${organization.name}.`);
+
+  const namespaceName = flags['create-variables'];
+  if (namespaceName !== undefined) {
+    if (!setupVariables || typeof namespaceName !== 'string' || !namespaceName.trim())
+      throw new ImportError(
+        'Provide a Variables namespace name and local keys.',
+        'Use --create-variables=<name> --variable-keys=<KEY,KEY>.',
+      );
+    const details = await setupVariables(
+      organization.organizationId,
+      namespaceName.trim(),
+      environment,
+    );
+    log(`Created Variables namespace "${details.name}" for ${details.environment}.`);
+    return { details, published: [] };
+  }
 
   const lookup = { repoUrl, environment };
   if (flags['github-installations'] || flags['github-repos']) {
@@ -545,14 +633,37 @@ async function main() {
       'Run `pnpm connect` first.',
     );
   }
+  const variableSetup = flags['create-variables'] !== undefined;
+  const variableKeys =
+    typeof flags['variable-keys'] === 'string'
+      ? [...new Set(flags['variable-keys'].split(',').map((key) => key.trim()))]
+      : [];
+  if (
+    variableSetup &&
+    (variableKeys.length === 0 || variableKeys.some((key) => !/^[A-Z_][A-Z0-9_]*$/.test(key)))
+  )
+    throw new ImportError('Provide valid local variable names.', 'Use --variable-keys=<KEY,KEY>.');
+  const missing = variableKeys.filter((key) => isPlaceholder(env[key]));
+  if (variableSetup && missing.length) {
+    throw new ImportError(
+      `Missing values in .env for ${missing.join(', ')}.`,
+      'Set them locally and run again.',
+    );
+  }
   const discovery = flags['github-installations'] || flags['github-repos'];
   const control =
-    discovery || flags.status || flags['mcp-access'] || flags.deployments || flags.runtime;
-  const repo = discovery
-    ? {}
-    : typeof flags['repo-url'] === 'string'
-      ? { repoUrl: flags['repo-url'], dirty: false, unpushed: false }
-      : repositoryState(root);
+    variableSetup ||
+    discovery ||
+    flags.status ||
+    flags['mcp-access'] ||
+    flags.deployments ||
+    flags.runtime;
+  const repo =
+    variableSetup || discovery
+      ? {}
+      : typeof flags['repo-url'] === 'string'
+        ? { repoUrl: flags['repo-url'], dirty: false, unpushed: false }
+        : repositoryState(root);
   if (!control && (repo.dirty || repo.unpushed)) {
     throw new ImportError(
       'There are changes AgentBase would not see.',
@@ -581,6 +692,15 @@ async function main() {
     repoUrl: repo.repoUrl,
     flags,
     clientId: env.AGENTBASE_CLIENT_ID,
+    setupVariables: (organizationId, name, environment) =>
+      createVariables({
+        apiUrl: env.AGENTBASE_URL,
+        token,
+        organizationId,
+        name,
+        environment,
+        values: Object.fromEntries(variableKeys.map((key) => [key, env[key]])),
+      }),
     log: (line) => console.log(line),
   });
   if (result.published.length) {
