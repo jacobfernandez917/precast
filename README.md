@@ -208,10 +208,20 @@ Create a Variables namespace with selected values from your local `.env` using
 The command sends only the selected values to AgentBase Variables and prints the namespace name.
 Then attach it to the import with `--variables="<namespace>"`.
 
+Use `--list-variables` to find an existing namespace's ID and
+`--update-variables=<id> --variable-keys=<KEY,KEY>` to update the selected keys.
+Use `--github-setup="<app name>"` if there is no GitHub App connection, or
+`--github-resume=<id>` to continue the browser approval.
+
 Before importing a private GitHub repository, use `pnpm agentbase:import --github-installations`
 and `--github-repos --github-installation=<id>` to choose a connection that can read it. For
 an existing import, `--mcp-access` lists grants and pending approvals, `--deployments` shows
 recent builds, and `--runtime=running` or `--runtime=stopped` controls the deployed agents.
+
+The deployment receipt in `.precast/hosted-source.json` records the target and commit. Use
+`--resume` to finish publication or subscription after the build, and `--deployments` before
+an exact GitHub commit rollback. With Deploy on push off, pass
+`--rollback=<previous-deployment-id> --expected-active=<current-deployment-id>`.
 
 ### 5. Update it
 

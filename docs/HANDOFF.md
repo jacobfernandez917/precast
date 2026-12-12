@@ -65,7 +65,9 @@ and subscribes the connected Application (AgentBase T-515, APP-037).
 The import command can also find the GitHub App connection, verify access to the repository, attach
 MCP listings and check their approval state, read deployment history, and start or stop the hosted
 agents. The explicit `--create-variables` action creates a namespace from named keys in local
-`.env`. Pass `--no-publish` when the intent is a private build.
+`.env`. Pass `--no-publish` when the intent is a private build. The deploy command also starts
+GitHub App browser approval, updates selected keys by namespace ID, resumes publication for
+the recorded source, and can restore a prior successful GitHub deployment commit.
 
 A hosted agent's gateway model calls now forward the `x-agentbase-chain` AgentBase sent with the
 turn, so AgentBase can charge the run instead of holding the usage and refusing the agent's image

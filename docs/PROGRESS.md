@@ -58,6 +58,8 @@ APP-038 covers private GitHub source discovery, first deployment with MCP select
 approval, deployment history, start/stop, and explicit grant removal using a loopback MCP fixture.
 The fixture also checks a write to the Variables API in the chosen organization, with local
 values omitted from MCP traffic and CLI output.
+The recovery checks also cover the GitHub consent form and resume, selected-key updates,
+commit verification before publication, and active-deployment verification after rollback.
 
 Use `TEST_CASES.md` for test contracts. Record the checks run for this project's changes and their actual results.
 

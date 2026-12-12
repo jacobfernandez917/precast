@@ -6,6 +6,9 @@
  *   pnpm agentbase:import --status              # where the import stands; changes nothing
  *   pnpm agentbase:import --variables="My Project" --model=<slug> --mcp-listings=<id,id>
  *   pnpm agentbase:import --create-variables=<namespace> --variable-keys=DATABASE_URL
+ *   pnpm agentbase:import --update-variables=<namespace-id> --variable-keys=DATABASE_URL
+ *   pnpm agentbase:import --github-setup="<app name>" --github-org=<owner>
+ *   pnpm agentbase:import --rollback=<deployment-id> --expected-active=<deployment-id>
  *   pnpm agentbase:import --github-installations
  *   pnpm agentbase:import --github-repos --github-installation=<id>
  *   pnpm agentbase:import --mcp-access | --deployments | --runtime=running|stopped
@@ -26,7 +29,7 @@
  */
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isPlaceholder } from './connect-agentbase.mjs';
@@ -156,6 +159,7 @@ export async function createVariables({
   token,
   organizationId,
   name,
+  namespaceId = /** @type {string | undefined} */ (undefined),
   environment,
   values,
   fetch = globalThis.fetch,
@@ -170,6 +174,15 @@ export async function createVariables({
       'Check AGENTBASE_URL in .env.',
     );
   }
+  if (
+    namespaceId !== undefined &&
+    !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(namespaceId)
+  ) {
+    throw new ImportError(
+      'Provide a valid Variables namespace ID.',
+      'Use the ID of the existing namespace.',
+    );
+  }
   const vars = Object.entries(values).map(([key, value]) => ({
     name: key,
     value,
@@ -179,8 +192,9 @@ export async function createVariables({
   }));
   let response;
   try {
-    response = await fetch(`${url.href.replace(/\/+$/, '')}/env-groups`, {
-      method: 'POST',
+    const endpoint = namespaceId ? `/env-groups/${namespaceId}/values` : '/env-groups';
+    response = await fetch(`${url.href.replace(/\/+$/, '')}${endpoint}`, {
+      method: namespaceId ? 'PATCH' : 'POST',
       redirect: 'error',
       headers: {
         authorization: `Bearer ${token}`,
@@ -188,7 +202,11 @@ export async function createVariables({
         'content-type': 'application/json',
         accept: 'application/json',
       },
-      body: JSON.stringify({ name, environments: [environment], vars }),
+      body: JSON.stringify(
+        namespaceId
+          ? { environment, vars: vars.map(({ name, value }) => ({ name, value })) }
+          : { name, environments: [environment], vars },
+      ),
     });
   } catch {
     throw new ImportError(
@@ -198,13 +216,10 @@ export async function createVariables({
   }
   if (!response.ok) {
     const hint =
-      response.status === 409
+      !namespaceId && response.status === 409
         ? 'Choose a new namespace, or attach the existing one with --variables.'
         : 'Check the environment, variable names and your Variables permissions in the selected organization.';
-    throw new ImportError(
-      `AgentBase refused to create the Variables namespace (HTTP ${response.status}).`,
-      hint,
-    );
+    throw new ImportError(`AgentBase refused the Variables write (HTTP ${response.status}).`, hint);
   }
   const created = await response.json();
   if (typeof created?.id !== 'string' || !created.id) {
@@ -213,7 +228,145 @@ export async function createVariables({
       'Check Variables before trying again.',
     );
   }
-  return { id: created.id, name, environment };
+  return { id: created.id, name: namespaceId ? String(created.name) : name, environment };
+}
+
+/** Start/resume Studio's registration and let the person submit the manifest on GitHub. */
+export async function githubSetup({
+  apiUrl,
+  token,
+  organizationId,
+  appName,
+  githubOrg,
+  resumeId,
+  open = true,
+  log = console.log,
+  fetch = globalThis.fetch,
+}) {
+  if (resumeId && !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(resumeId))
+    throw new ImportError(
+      'Provide a valid GitHub App connection ID.',
+      'Check the connection from the first setup attempt.',
+    );
+  const base = apiUrl.replace(/\/+$/, '') + '/source-imports/github/apps';
+  const headers = {
+    authorization: `Bearer ${token}`,
+    'x-org-id': organizationId,
+    'content-type': 'application/json',
+  };
+  const response = await fetch(base + (resumeId ? `/${resumeId}/resume` : ''), {
+    method: 'POST',
+    redirect: 'error',
+    headers,
+    body: JSON.stringify(resumeId ? {} : { name: appName, githubOrg }),
+  });
+  let registration;
+  let installUrl;
+  if (response.ok) registration = await response.json();
+  else if (resumeId && response.status === 409) {
+    const existing = await fetch(base, { headers, redirect: 'error' });
+    if (existing.ok) {
+      const app = (await existing.json()).items?.find((item) => item.id === resumeId);
+      if (app?.status === 'INSTALLED') return { id: resumeId };
+      if (app?.status === 'REGISTERED') installUrl = app.installUrl;
+    }
+  }
+  if (!registration && !installUrl)
+    throw new ImportError(
+      `AgentBase refused GitHub App setup (HTTP ${response.status}).`,
+      'Check that you can import agents in the selected organization.',
+    );
+  const id = registration?.id ?? resumeId;
+  const target = new URL(registration?.postUrl ?? installUrl);
+  const path = installUrl
+    ? /^\/apps\/[^/]+\/installations\/new$/
+    : /^\/(?:organizations\/[^/]+\/)?settings\/apps\/new$/;
+  if (
+    target.origin !== 'https://github.com' ||
+    target.username ||
+    target.password ||
+    !path.test(target.pathname) ||
+    !target.searchParams.get('state') ||
+    (!installUrl && !registration?.manifest) ||
+    typeof id !== 'string'
+  ) {
+    throw new ImportError(
+      'AgentBase returned an invalid GitHub registration.',
+      'Check the connected AgentBase instance.',
+    );
+  }
+  const escape = (value) =>
+    value.replace(
+      /[&<>"']/g,
+      (c) =>
+        ({
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          '"': '&quot;',
+          "'": '&#39;',
+        })[c],
+    );
+  const entry = '/' + randomBytes(24).toString('base64url');
+  const action = installUrl
+    ? `<a href="${escape(target.href)}">Continue to GitHub</a>`
+    : `<form method="post" action="${escape(target.href)}"><input type="hidden" name="manifest" value="${escape(JSON.stringify(registration.manifest))}"><button>Continue to GitHub</button></form>`;
+  const page = `<!doctype html><meta charset="utf-8"><title>Connect GitHub to AgentBase</title>
+<h1>Connect GitHub to AgentBase</h1><p>Approve the app and choose its repositories on GitHub. Use the same AgentBase organization in the browser when GitHub returns you to AgentBase.</p>
+${action}`;
+  await new Promise((resolve, reject) => {
+    const local = createServer((req, res) => {
+      if (req.method !== 'GET' || req.url !== entry) {
+        res.writeHead(404).end();
+        return;
+      }
+      res
+        .writeHead(200, {
+          'content-type': 'text/html; charset=utf-8',
+          'cache-control': 'no-store',
+          'referrer-policy': 'no-referrer',
+          'content-security-policy':
+            "default-src 'none'; form-action https://github.com; frame-ancestors 'none'",
+        })
+        .end(page);
+      local.close();
+      clearTimeout(timer);
+      resolve(undefined);
+    });
+    const timer = setTimeout(() => {
+      local.close();
+      reject(
+        new ImportError(
+          'The GitHub setup page was not opened.',
+          `Run again with --github-resume=${id}.`,
+        ),
+      );
+    }, 5 * 60_000);
+    local.once('error', (err) => {
+      clearTimeout(timer);
+      reject(err);
+    });
+    local.listen(0, '127.0.0.1', () => {
+      const url = `http://127.0.0.1:${local.address().port}${entry}`;
+      log(`Open the GitHub setup page in your browser:\n  ${url}\nConnection ID: ${id}`);
+      if (open) {
+        const opener =
+          process.platform === 'darwin'
+            ? 'open'
+            : process.platform === 'win32'
+              ? 'start'
+              : 'xdg-open';
+        const child = spawn(opener, [url], {
+          stdio: 'ignore',
+          detached: true,
+          shell: process.platform === 'win32',
+        });
+        child.on('error', () => {});
+        child.unref();
+      }
+    });
+  });
+  return { id };
 }
 
 const REFUSALS = {
@@ -256,22 +409,35 @@ export async function runImport({
   repoUrl,
   flags = {},
   clientId = /** @type {string | undefined} */ (undefined),
-  setupVariables = /** @type {((organizationId: string, name: string, environment: string) => Promise<{ id: string; name: string; environment: string }>) | undefined} */ (
+  setupGithub = /** @type {((organizationId: string) => Promise<{id: string}>) | undefined} */ (
     undefined
   ),
+  setupVariables = /** @type {((organizationId: string, name: string, environment: string, updating?: boolean) => Promise<{ id: string; name: string; environment: string }>) | undefined} */ (
+    undefined
+  ),
+  recordState = /** @type {(receipt: Record<string, unknown>) => void} */ (() => {}),
   log = /** @type {(line: string) => void} */ (() => {}),
   sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
   pollMs = 5_000,
   timeoutMs = 20 * 60_000,
 }) {
+  let targetOrg;
+  const scopedCall = (name, args) => call(name, args, targetOrg);
   const ok = async (name, args) => {
-    const r = await call(name, args);
+    const r = await scopedCall(name, args);
     if (r.isError) throw refusal(name, r.body);
     return r.body;
   };
   const actions = [
     'status',
+    'resume',
     'create-variables',
+    'update-variables',
+    'list-variables',
+    'github-setup',
+    'github-resume',
+    'rollback',
+    'disable-auto-deploy',
     'github-installations',
     'github-repos',
     'mcp-access',
@@ -314,9 +480,28 @@ export async function runImport({
       .organization;
   }
   if (!organization) throw refusal('agentbase.whoami', { error: 'organization_required' });
+  targetOrg = organization.organizationId;
   log(`Signed in as ${who.name ?? who.email ?? 'you'}, in ${organization.name}.`);
 
-  const namespaceName = flags['create-variables'];
+  if (flags['github-setup'] !== undefined || flags['github-resume'] !== undefined) {
+    if (!setupGithub || typeof (flags['github-setup'] ?? flags['github-resume']) !== 'string')
+      throw new ImportError(
+        'Provide a GitHub App name or connection ID.',
+        'Use --github-setup=<name> or --github-resume=<id>.',
+      );
+    const details = await setupGithub(organization.organizationId);
+    log(
+      'Finish the GitHub approval in the browser, then verify access with --github-installations and --github-repos.',
+    );
+    return { details, published: [] };
+  }
+  if (flags['list-variables']) {
+    const details = await ok('agentbase.list_agent_import_variables', {});
+    log(JSON.stringify(details, null, 2));
+    return { details, published: [] };
+  }
+  const updating = flags['update-variables'] !== undefined;
+  const namespaceName = flags['create-variables'] ?? flags['update-variables'];
   if (namespaceName !== undefined) {
     if (!setupVariables || typeof namespaceName !== 'string' || !namespaceName.trim())
       throw new ImportError(
@@ -327,12 +512,25 @@ export async function runImport({
       organization.organizationId,
       namespaceName.trim(),
       environment,
+      updating,
     );
-    log(`Created Variables namespace "${details.name}" for ${details.environment}.`);
+    log(
+      `${updating ? 'Updated' : 'Created'} Variables namespace "${details.name}" for ${details.environment}.`,
+    );
     return { details, published: [] };
   }
 
   const lookup = { repoUrl, environment };
+  const record = (source, details = {}) =>
+    recordState({
+      organizationId: targetOrg,
+      environment,
+      importId: source.importId,
+      commitSha: source.commitSha,
+      repoDigest: createHash('sha256').update(repoUrl).digest('hex'),
+      agentIds: source.agents?.map((agent) => agent.id) ?? [],
+      ...details,
+    });
   if (flags['github-installations'] || flags['github-repos']) {
     const details = flags['github-installations']
       ? await ok('agentbase.list_agent_import_github_installations', {})
@@ -346,11 +544,76 @@ export async function runImport({
   const getMcpAccess = (importId) => ok('agentbase.get_agent_import_mcp_access', { importId });
   const setMcpAccess = (importId) =>
     ok('agentbase.set_agent_import_mcp_access', { importId, mcpListingIds });
-  const controlExisting = flags.status || flags['mcp-access'] || flags.deployments || flags.runtime;
+  const waitForBuild = async (state) => {
+    const started = Date.now();
+    while (state.building) {
+      if (Date.now() - started > timeoutMs)
+        throw new ImportError(
+          'The build is still running.',
+          'It carries on in AgentBase. Check it with --status.',
+        );
+      await sleep(pollMs);
+      state = await ok('agentbase.get_agent_import', lookup);
+    }
+    if (state.status !== 'SYNCED')
+      throw new ImportError(
+        `The import ended ${state.status}${state.buildError ? `: ${state.buildError}` : ''}.`,
+        state.next ?? 'Open the import in Studio to read the build log.',
+      );
+    return state;
+  };
+  const controlExisting =
+    flags.status ||
+    flags['mcp-access'] ||
+    flags.deployments ||
+    flags.runtime ||
+    flags.rollback ||
+    flags['disable-auto-deploy'];
   if (controlExisting) {
     let state = await ok('agentbase.get_agent_import', lookup);
     const { importId } = state;
     let details;
+    if (flags['disable-auto-deploy'])
+      state = await ok('agentbase.disable_agent_import_auto_deploy', { importId });
+    if (flags.rollback) {
+      const deploymentId = flags.rollback;
+      const expectedActiveDeploymentId = flags['expected-active'];
+      if (typeof deploymentId !== 'string' || typeof expectedActiveDeploymentId !== 'string')
+        throw new ImportError(
+          'Select a rollback target and the current active deployment.',
+          'Use --deployments, then --rollback=<id> --expected-active=<id>.',
+        );
+      const { items } = await ok('agentbase.list_agent_import_deployments', { importId });
+      const target = items.find(
+        (item) => item.id === deploymentId && !item.active && item.status === 'SUCCEEDED',
+      );
+      if (
+        !target?.commitSha ||
+        items.find((item) => item.active)?.id !== expectedActiveDeploymentId
+      )
+        throw new ImportError(
+          'The rollback target or active deployment changed.',
+          'Read --deployments and review the target again.',
+        );
+      state = await waitForBuild(
+        await ok('agentbase.rollback_agent_import', {
+          importId,
+          deploymentId,
+          expectedActiveDeploymentId,
+        }),
+      );
+      const history = await ok('agentbase.list_agent_import_deployments', { importId });
+      if (
+        state.commitSha !== target.commitSha ||
+        !history.items.some((item) => item.active && item.commitSha === target.commitSha)
+      )
+        throw new ImportError(
+          'AgentBase did not verify the rollback commit as active.',
+          'Check --deployments before retrying.',
+        );
+      record(state, { deploymentId });
+      log(`Rolled back to ${target.commitSha}.`);
+    }
     if (flags['mcp-access']) {
       if (mcpListingIds !== undefined) details = await setMcpAccess(importId);
       else details = await getMcpAccess(importId);
@@ -376,8 +639,8 @@ export async function runImport({
   // Only the first build accepts initial connection and MCP settings. Look up the
   // import before sending these arguments so an ordinary repeat still redeploys in place.
   let existing = false;
-  if (githubInstallationId || mcpListingIds !== undefined) {
-    const prior = await call('agentbase.get_agent_import', lookup);
+  if (!flags.resume && (githubInstallationId || mcpListingIds !== undefined)) {
+    const prior = await scopedCall('agentbase.get_agent_import', lookup);
     if (!prior.isError) existing = true;
     else if ((prior.body.error ?? prior.body.code) !== 'source_import_not_found')
       throw refusal('agentbase.get_agent_import', prior.body);
@@ -390,43 +653,44 @@ export async function runImport({
           .map((v) => v.trim())
           .filter(Boolean)
       : [];
-  let state = await ok('agentbase.import_agent', {
-    repoUrl,
-    environment,
-    ...(typeof flags.ref === 'string' ? { ref: flags.ref } : {}),
-    ...(typeof flags.name === 'string' ? { name: flags.name } : {}),
-    ...(typeof flags.scope === 'string' ? { accessScope: flags.scope } : {}),
-    ...(typeof flags.model === 'string' ? { model: flags.model } : {}),
-    ...(variables.length ? { variables } : {}),
-    ...(!existing && githubInstallationId ? { githubInstallationId } : {}),
-    ...(!existing && mcpListingIds !== undefined ? { mcpListingIds } : {}),
-  });
+  let state = flags.resume
+    ? await ok('agentbase.get_agent_import', lookup)
+    : await ok('agentbase.import_agent', {
+        repoUrl,
+        environment,
+        ...(typeof flags.ref === 'string' ? { ref: flags.ref } : {}),
+        ...(typeof flags.name === 'string' ? { name: flags.name } : {}),
+        ...(typeof flags.scope === 'string' ? { accessScope: flags.scope } : {}),
+        ...(typeof flags.model === 'string' ? { model: flags.model } : {}),
+        ...(typeof flags['expect-commit'] === 'string'
+          ? { expectedCommitSha: flags['expect-commit'] }
+          : {}),
+        ...(variables.length ? { variables } : {}),
+        ...(!existing && githubInstallationId ? { githubInstallationId } : {}),
+        ...(!existing && mcpListingIds !== undefined ? { mcpListingIds } : {}),
+      });
   const newVersion = existing || state.newVersion === true;
-  log(newVersion ? 'Building the new version.' : 'Importing.');
+  const modelConfiguredBeforeBuild = state.modelConfiguredBeforeBuild === true;
+  log(
+    flags.resume
+      ? 'Resuming the existing import.'
+      : newVersion
+        ? 'Building the new version.'
+        : 'Importing.',
+  );
 
-  const started = Date.now();
-  while (state.building) {
-    if (Date.now() - started > timeoutMs) {
-      throw new ImportError(
-        'The build is still running.',
-        'It carries on in AgentBase. Check it with `pnpm agentbase:import --status`.',
-      );
-    }
-    await sleep(pollMs);
-    state = await ok('agentbase.get_agent_import', lookup);
-  }
-  if (state.status !== 'SYNCED') {
+  state = await waitForBuild(state);
+  if (typeof flags['expect-commit'] === 'string' && state.commitSha !== flags['expect-commit'])
     throw new ImportError(
-      `The import ended ${state.status}${state.buildError ? `: ${state.buildError}` : ''}.`,
-      state.next ?? 'Open the import in Studio to read the build log.',
+      'The deployment built a different commit than requested.',
+      'Check --deployments and the pushed branch before publishing.',
     );
-  }
   log(
     `Built ${String(state.commitSha ?? '').slice(0, 8)}: ${state.agents.map((a) => a.name).join(', ')}.`,
   );
 
   // A first import takes its model with the import; an existing one only when asked again.
-  if (newVersion && typeof flags.model === 'string') {
+  if (newVersion && !modelConfiguredBeforeBuild && typeof flags.model === 'string') {
     for (const agent of state.agents) {
       await ok('agentbase.set_agent_model', { agent: agent.id, model: flags.model });
     }
@@ -448,12 +712,19 @@ export async function runImport({
     if (pending.length) log(`MCP access awaiting publisher approval: ${pending.join(', ')}.`);
   }
 
+  record(state, {
+    ...(typeof flags.model === 'string' ? { model: flags.model } : {}),
+    ...(mcpListingIds !== undefined ? { mcpListingIds } : {}),
+    ...(typeof flags.scope === 'string' && !newVersion && !flags.resume
+      ? { initialScope: flags.scope }
+      : {}),
+  });
   const published = [];
   if (flags['no-publish']) return { status: state.status, import: state, published };
 
   let application = typeof flags.application === 'string' ? flags.application : undefined;
   if (!application && clientId) {
-    const apps = await call('agentbase.list_applications', {});
+    const apps = await scopedCall('agentbase.list_applications', {});
     const mine = apps.isError
       ? undefined
       : (apps.body.items ?? []).find((a) => a.clientId === clientId);
@@ -461,7 +732,7 @@ export async function runImport({
   }
 
   for (const agent of state.agents) {
-    const pub = await call('agentbase.publish_agent', {
+    const pub = await scopedCall('agentbase.publish_agent', {
       agent: agent.id,
       ...(flags['acknowledge-sharing'] ? { acknowledgeSharing: true } : {}),
     });
@@ -471,12 +742,12 @@ export async function runImport({
       );
       throw new ImportError(
         `Publishing ${agent.name} shares these with every subscriber:\n${items.join('\n')}`,
-        'Read the list. If you agree, run again with --acknowledge-sharing.',
+        'Read the list. If you agree, run again with --resume --acknowledge-sharing.',
         2,
       );
     }
     if (pub.isError) throw refusal('agentbase.publish_agent', pub.body);
-    const sub = await call('agentbase.subscribe', {
+    const sub = await scopedCall('agentbase.subscribe', {
       listingId: pub.body.listingId,
       ...(application ? { application } : {}),
     });
@@ -484,6 +755,10 @@ export async function runImport({
     published.push({ agent: agent.name, slug: agent.slug, listingId: pub.body.listingId });
     log(`Published ${agent.name} to ${organization.name} and subscribed the Application.`);
   }
+  record(state, {
+    listingIds: published.map(({ listingId }) => listingId),
+    ...(application ? { applicationId: application } : {}),
+  });
   return { status: state.status, import: state, published };
 }
 
@@ -633,7 +908,8 @@ async function main() {
       'Run `pnpm connect` first.',
     );
   }
-  const variableSetup = flags['create-variables'] !== undefined;
+  const variableSetup =
+    flags['create-variables'] !== undefined || flags['update-variables'] !== undefined;
   const variableKeys =
     typeof flags['variable-keys'] === 'string'
       ? [...new Set(flags['variable-keys'].split(',').map((key) => key.trim()))]
@@ -650,14 +926,22 @@ async function main() {
       'Set them locally and run again.',
     );
   }
-  const discovery = flags['github-installations'] || flags['github-repos'];
+  const discovery =
+    flags['list-variables'] ||
+    flags['github-installations'] ||
+    flags['github-repos'] ||
+    flags['github-setup'] ||
+    flags['github-resume'];
   const control =
     variableSetup ||
     discovery ||
     flags.status ||
+    flags.resume ||
     flags['mcp-access'] ||
     flags.deployments ||
-    flags.runtime;
+    flags.runtime ||
+    flags.rollback ||
+    flags['disable-auto-deploy'];
   const repo =
     variableSetup || discovery
       ? {}
@@ -670,7 +954,23 @@ async function main() {
       'Commit and push first: AgentBase builds what is on the git host, not what is on this computer.',
     );
   }
+  if (
+    !control &&
+    typeof flags['repo-url'] !== 'string' &&
+    (!flags.ref || flags.ref === repo.branch)
+  )
+    flags['expect-commit'] ??= git(root, 'rev-parse', 'HEAD');
   if (!flags.ref && repo.branch && repo.branch !== 'HEAD') flags.ref = repo.branch;
+  const receiptFile = `${root}.precast/hosted-source.json`;
+  if (flags.resume && repo.repoUrl && existsSync(receiptFile)) {
+    const prior = JSON.parse(readFileSync(receiptFile, 'utf8'));
+    const sameRepo = prior.repoDigest === createHash('sha256').update(repo.repoUrl).digest('hex');
+    if (sameRepo && !flags.org && !flags.environment) {
+      flags.org = prior.organizationId;
+      flags.environment = prior.environment;
+      flags['expect-commit'] ??= prior.commitSha;
+    }
+  }
 
   if (!control && existsSync(`${root}agentbase.import.json`)) {
     const required =
@@ -687,17 +987,38 @@ async function main() {
     clientId: env.AGENTBASE_MCP_CLIENT_ID || SIGN_IN_CLIENT,
     open: !flags['no-open'],
   });
+  let receipt = {};
   const result = await runImport({
-    call: (name, args) => callTool({ apiUrl: env.AGENTBASE_URL, token, name, args }),
+    call: (name, args, org) => callTool({ apiUrl: env.AGENTBASE_URL, token, name, args, org }),
+    recordState: (update) => {
+      receipt = { ...receipt, ...update };
+      const directory = `${root}.precast`;
+      mkdirSync(directory, { recursive: true, mode: 0o700 });
+      const file = receiptFile;
+      const pending = `${file}.${randomBytes(8).toString('hex')}.tmp`;
+      writeFileSync(pending, JSON.stringify(receipt, null, 2) + '\n', { mode: 0o600, flag: 'wx' });
+      renameSync(pending, file);
+    },
     repoUrl: repo.repoUrl,
     flags,
     clientId: env.AGENTBASE_CLIENT_ID,
-    setupVariables: (organizationId, name, environment) =>
+    setupGithub: (organizationId) =>
+      githubSetup({
+        apiUrl: env.AGENTBASE_URL,
+        token,
+        organizationId,
+        appName: flags['github-setup'],
+        githubOrg: flags['github-org'],
+        resumeId: flags['github-resume'],
+        open: !flags['no-open'],
+      }),
+    setupVariables: (organizationId, name, environment, updating) =>
       createVariables({
         apiUrl: env.AGENTBASE_URL,
         token,
         organizationId,
         name,
+        namespaceId: updating ? name : undefined,
         environment,
         values: Object.fromEntries(variableKeys.map((key) => [key, env[key]])),
       }),

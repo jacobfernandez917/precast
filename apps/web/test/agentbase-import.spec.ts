@@ -6,6 +6,7 @@ import {
   authorizeUrlFrom,
   callTool,
   createVariables,
+  githubSetup,
   httpsRepoUrl,
   parseFlags,
   pkcePair,
@@ -533,5 +534,131 @@ describe('APP-038 hosted source lifecycle through an HTTP MCP simulation', () =>
         server.close((error) => (error ? reject(error) : resolve())),
       );
     }
+  });
+});
+
+describe('T-536 scaffold recovery and setup', () => {
+  it('opens the GitHub consent form on loopback for a new connection and resumes its exact ID', async () => {
+    const id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const requests: Array<{ url: string; method: string | undefined; body: unknown }> = [];
+    const manifestFetch = (async (url, options) => {
+      requests.push({
+        url: String(url),
+        method: options?.method,
+        body: JSON.parse(String(options?.body)),
+      });
+      return new Response(
+        JSON.stringify({
+          id,
+          postUrl: 'https://github.com/organizations/acme/settings/apps/new?state=fixture',
+          manifest: { name: 'Claims Agent', public: false },
+        }),
+      );
+    }) as typeof fetch;
+    const open = async (resumeId?: string) => {
+      const pages: Promise<string>[] = [];
+      const result = await githubSetup({
+        apiUrl: 'https://agentbase.example.test',
+        token: 'fixture',
+        organizationId: 'organization-id',
+        appName: 'Claims Agent',
+        githubOrg: 'acme',
+        resumeId,
+        open: false,
+        fetch: manifestFetch,
+        log: (line: string) => {
+          const url = line.split('\n')[1]?.trim();
+          if (url) pages.push(fetch(url).then((response) => response.text()));
+        },
+      });
+      expect(result).toEqual({ id });
+      const [page] = await Promise.all(pages);
+      expect(page).toContain(
+        'action="https://github.com/organizations/acme/settings/apps/new?state=fixture"',
+      );
+      expect(page).toContain('&quot;public&quot;:false');
+    };
+    await open();
+    await open(id);
+    expect(requests.map(({ url, body }) => ({ url, body }))).toEqual([
+      {
+        url: 'https://agentbase.example.test/source-imports/github/apps',
+        body: { name: 'Claims Agent', githubOrg: 'acme' },
+      },
+      { url: `https://agentbase.example.test/source-imports/github/apps/${id}/resume`, body: {} },
+    ]);
+  });
+
+  it('writes only the chosen environment keys on an existing namespace', async () => {
+    const namespaceId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const transport = (async (url, options) => {
+      expect(String(url)).toMatch(new RegExp(`/env-groups/${namespaceId}/values$`));
+      expect(options?.method).toBe('PATCH');
+      expect(JSON.parse(String(options?.body))).toEqual({
+        environment: 'Staging',
+        vars: [{ name: 'DATABASE_URL', value: 'synthetic' }],
+      });
+      return new Response(
+        JSON.stringify({ id: namespaceId, name: 'Claims', environment: 'Staging' }),
+      );
+    }) as typeof fetch;
+    await expect(
+      createVariables({
+        apiUrl: 'https://agentbase.example.test',
+        token: 'fixture',
+        organizationId: 'org',
+        name: namespaceId,
+        namespaceId,
+        environment: 'Staging',
+        values: { DATABASE_URL: 'synthetic' },
+        fetch: transport,
+      }),
+    ).resolves.toEqual({ id: namespaceId, name: 'Claims', environment: 'Staging' });
+  });
+
+  it('resumes publication against an existing commit and rejects a changed commit before publishing', async () => {
+    const tools = fakeTools();
+    await run(tools, { resume: true, 'expect-commit': SYNCED.commitSha });
+    expect(tools.names()).not.toContain('agentbase.import_agent');
+    expect(tools.names()).toContain('agentbase.subscribe');
+    const changed = fakeTools();
+    await expect(run(changed, { resume: true, 'expect-commit': 'wrong' })).rejects.toThrow(
+      /different commit/,
+    );
+    expect(changed.names()).not.toContain('agentbase.publish_agent');
+  });
+
+  it('verifies rollback switched the active commit without publishing or rebuilding another source', async () => {
+    const prior = { id: 'prior', status: 'SUCCEEDED', commitSha: 'old-commit', active: false };
+    let rolledBack = false;
+    const tools = fakeTools({
+      'agentbase.list_agent_import_deployments': () => ({
+        body: {
+          items: [
+            rolledBack
+              ? { ...prior, active: true }
+              : { id: 'current', status: 'SUCCEEDED', active: true },
+            prior,
+          ],
+        },
+      }),
+      'agentbase.rollback_agent_import': (args) => {
+        expect(args).toEqual({
+          importId: SYNCED.importId,
+          deploymentId: 'prior',
+          expectedActiveDeploymentId: 'current',
+        });
+        rolledBack = true;
+        return { body: { ...SYNCED, commitSha: 'old-commit' } };
+      },
+    });
+    await expect(run(tools, { rollback: 'prior', 'expected-active': 'outdated' })).rejects.toThrow(
+      /changed/,
+    );
+    expect(rolledBack).toBe(false);
+    const result = await run(tools, { rollback: 'prior', 'expected-active': 'current' });
+    expect(result.result).toMatchObject({ import: { commitSha: 'old-commit' }, published: [] });
+    expect(tools.names()).not.toContain('agentbase.publish_agent');
+    expect(tools.names()).not.toContain('agentbase.import_agent');
   });
 });
