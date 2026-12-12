@@ -104,6 +104,27 @@ says so** — silence means the entry is incomplete, not that there's nothing to
 
 ## 4. Releases
 
+## v0.14.0 — Hosted agent lifecycle through AgentBase Core MCP (2026-12-13)
+
+**What changed.** The scaffold and `pnpm agentbase:import` support private GitHub App setup
+and resumption, scoped Variables updates, commit-verified deployment, model and MCP access
+configuration, visibility, publication and subscription resumption, runtime controls, and
+exact-commit rollback for GitHub sources. The release also includes the scaffold app check
+and signed run context for hosted model billing.
+
+**Automatic.** `pnpm precast:update --apply --ref=v0.14.0` syncs the managed CLI scripts and
+the release manifest. Refresh the `917v` Claude Code marketplace for the updated scaffold skill.
+
+**Manual.** Existing forks that lack `agentbase:import` need the script entry from the template's
+`package.json`. Port the hosted run-context changes manually if the fork's agents call the
+AgentBase model gateway. Complete GitHub App consent in the browser where required. Use an
+AgentBase environment with the T-536 Core MCP and Variables endpoints before invoking the new
+commands. No database migration is required for the CLI release.
+
+**Verify.** Review `pnpm agentbase:import --help`, then inspect the intended environment with
+`--status` and `--deployments`. The rollback command requires the current active deployment ID
+and Deploy on push off. See [AgentBase integration](INTEGRATION_AGENTBASE.md).
+
 <!--
   Newest first. Template for a new entry — keep every heading, and write "None." rather
   than dropping a section, so a reader can trust the absence of work.

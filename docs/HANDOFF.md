@@ -12,6 +12,10 @@
 
 ## 1. Current state (overwrite on each handoff)
 
+Precast v0.14.0 packages the scaffold's T-536 hosted lifecycle commands. Use the release
+ledger for derived projects and update the Claude Code marketplace for the companion skill.
+The new commands require AgentBase T-536 support in the target environment.
+
 This is the neutral Precast starting point. Project mode serves the app's agents; the separately gated scaffold-builder mode creates projects through Raya's Developer Computer.
 
 Connected builds now run a read-only descriptor preflight before clone or PRD project writes.

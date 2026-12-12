@@ -225,6 +225,10 @@ an exact GitHub commit rollback. With Deploy on push off, pass
 
 ### 5. Update it
 
+Precast v0.14.0 includes the hosted lifecycle commands above. For an existing project, preview
+the release with `pnpm precast:update --ref=v0.14.0`. The new hosted operations require an
+AgentBase environment with T-536 support.
+
 Precast keeps improving after you scaffold from it. `precast.lock.json` records which release
 this project came from, and `pnpm precast:update` pulls later improvements in — without any
 shared git history, which `pnpm bootstrap` deliberately removes.
