@@ -113,6 +113,32 @@ const failure = (p: Promise<unknown>) =>
   );
 
 describe('APP-037 pnpm agentbase:import: the Studio walkthrough, through the MCP tools', () => {
+  it('sends the exact web revision and Variables namespace without importing agents', async () => {
+    const tools = fakeTools({
+      'agentbase.hosted_web': () => ({ body: { id: 'web-release', status: 'QUEUED' } }),
+    });
+    const { result } = await run(tools, {
+      web: 'deploy',
+      'web-id': 'web-app',
+      'web-release': 'web-release',
+      'expect-commit': 'b'.repeat(40),
+      'web-variable-groups': 'preview-namespace',
+      environment: 'Preview',
+    });
+    expect(result.published).toEqual([]);
+    expect(tools.calls.at(-1)).toEqual({
+      name: 'agentbase.hosted_web',
+      args: {
+        action: 'deploy',
+        appId: 'web-app',
+        releaseId: 'web-release',
+        commit: 'b'.repeat(40),
+        environment: 'Preview',
+        variableGroupIds: ['preview-namespace'],
+      },
+    });
+    expect(tools.names()).not.toContain('agentbase.import_agent');
+  });
   it('imports, publishes each agent and subscribes the Application this project is connected with', async () => {
     const tools = fakeTools();
     const { result, lines } = await run(tools, {
