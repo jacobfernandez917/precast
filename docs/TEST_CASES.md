@@ -347,3 +347,7 @@ successful rollback. See the [policy and rollback handoff](INTEGRATION_AGENTBASE
 
 The CLI suite in `apps/web/test/agentbase-import.spec.ts` covers commit verification, hosted lifecycle controls and exact GitHub rollback. The manifest smoke verifies the version reported by `pnpm precast:version`.
 The CLI help test runs in an unconnected project.
+
+| Test ID | Contract                                                                                                                                                                                                                                                                                    | Status                                              |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| APP-039 | The managed web CLI cancels a specific build, unpublishes using the app's expected version, and detaches a specific hostname through `agentbase.hosted_web`. A stale version prompts the operator to read status. Invalid versions and missing action inputs never reach the mutation tool. | Passing in `apps/web/test/agentbase-import.spec.ts` |

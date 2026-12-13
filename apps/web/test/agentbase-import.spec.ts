@@ -139,6 +139,68 @@ describe('APP-037 pnpm agentbase:import: the Studio walkthrough, through the MCP
     });
     expect(tools.names()).not.toContain('agentbase.import_agent');
   });
+  it('cancels a queued build, unpublishes the active release, and removes the selected domain', async () => {
+    const appId = 'a11a0000-0000-4000-8000-000000000001';
+    const queued = 'a11a0000-0000-4000-8000-000000000002';
+    const active = 'a11a0000-0000-4000-8000-000000000003';
+    const hostname = 'claims.example.com';
+    const tools = fakeTools({
+      'agentbase.hosted_web': (args) => {
+        switch (args.action) {
+          case 'status':
+            return { body: { id: appId, version: 3, activeReleaseId: active } };
+          case 'cancel':
+            return { body: { id: queued, status: 'CANCELLED' } };
+          case 'unpublish':
+            return args.expectedVersion === 3
+              ? { body: { id: appId, version: 4, activeReleaseId: null } }
+              : { isError: true, body: { error: 'hosted_web_publication_conflict' } };
+          case 'remove-domain':
+            return { body: { hostname, removed: true } };
+          default:
+            throw new Error(`Unexpected action ${String(args.action)}`);
+        }
+      },
+    });
+    const manage = (args: Record<string, string>) => run(tools, { 'web-id': appId, ...args });
+    const read = await manage({ web: 'status' });
+    await expect(manage({ web: 'cancel', 'web-release': queued })).resolves.toMatchObject({
+      result: { details: { id: queued, status: 'CANCELLED' }, published: [] },
+    });
+    const stale = await failure(manage({ web: 'unpublish', 'web-version': '2' }));
+    expect(stale?.hint).toContain('Run --web=status');
+    await expect(
+      manage({ web: 'unpublish', 'web-version': String(read.result.details.version) }),
+    ).resolves.toMatchObject({ result: { details: { activeReleaseId: null, version: 4 } } });
+    await expect(manage({ web: 'remove-domain', 'web-hostname': hostname })).resolves.toMatchObject(
+      {
+        result: { details: { hostname, removed: true }, published: [] },
+      },
+    );
+    expect(
+      tools.calls.filter(({ name }) => name === 'agentbase.hosted_web').map(({ args }) => args),
+    ).toEqual([
+      { action: 'status', appId },
+      { action: 'cancel', appId, releaseId: queued },
+      { action: 'unpublish', appId, expectedVersion: 2 },
+      { action: 'unpublish', appId, expectedVersion: 3 },
+      { action: 'remove-domain', appId, hostname },
+    ]);
+  });
+
+  it('rejects missing action inputs and malformed versions before a hosted web mutation', async () => {
+    const tools = fakeTools();
+    for (const version of [true, '', '-1', '1.2', '9007199254740992']) {
+      const err = await failure(run(tools, { web: 'unpublish', 'web-version': version }));
+      expect(err?.hint).toContain('--web-version=<current-version>');
+    }
+    const cancel = await failure(run(tools, { web: 'cancel', 'web-release': true }));
+    expect(cancel?.hint).toContain('--web-release=<release-id>');
+    const remove = await failure(run(tools, { web: 'remove-domain', 'web-hostname': true }));
+    expect(remove?.hint).toContain('--web-hostname=<hostname>');
+    expect(tools.names()).not.toContain('agentbase.hosted_web');
+  });
+
   it('imports, publishes each agent and subscribes the Application this project is connected with', async () => {
     const tools = fakeTools();
     const { result, lines } = await run(tools, {

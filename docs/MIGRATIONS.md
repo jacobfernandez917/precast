@@ -104,6 +104,16 @@ says so** — silence means the entry is incomplete, not that there's nothing to
 
 ## 4. Releases
 
+## v0.15.1 — Hosted app controls in Claude Code (2026-12-14)
+
+**Automatic.** Run `pnpm precast:update --apply --ref=v0.15.1` to add build
+cancellation, unpublish, and custom domain removal to the managed web CLI.
+Refresh the Claude Code marketplace to pick up the updated `scaffold` and `deploy` skills.
+
+**Project files.** No manual changes are required when upgrading from v0.15.0.
+Keep the app ID and use `--web=status` to confirm the release, publication version,
+or hostname before changing it.
+
 ## v0.15.0 — Managed Precast web apps on AgentBase DEV (2026-12-14)
 
 **Automatic.** Run `pnpm precast:update --apply --ref=v0.15.0` to sync the

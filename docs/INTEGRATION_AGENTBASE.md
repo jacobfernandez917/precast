@@ -324,11 +324,20 @@ its own Variables before making a revision public. To publish it, run
 and the current version to restore it. `--web=logs` reads build output by
 default. Add `--web-log-kind=runtime` for runtime output.
 
+Cancel a queued or running build with `--web=cancel --web-id=<id>
+--web-release=<release-id>`. Check status first so that you cancel the intended release.
+To take the public route offline, read the app's current version with `--web=status`,
+then run `--web=unpublish --web-id=<id> --web-version=<current-version>`.
+If the publication changed, review status again before choosing to retry.
+Unpublishing preserves the releases and publication history.
+
 Register a custom hostname using `--web=add-domain --web-id=<id>
 --web-hostname=<hostname>`. Add the returned ownership TXT record and check it
 using `--web=verify-domain`. Install the certificate validation CNAME from
 that response, then verify again. Use the returned target for the final DNS
 record once TLS is active.
+Use `--web=remove-domain --web-id=<id> --web-hostname=<hostname>` to detach a custom
+hostname. The app's managed address and other custom domains are unaffected.
 
 #### Package the web app for an operator deployment
 

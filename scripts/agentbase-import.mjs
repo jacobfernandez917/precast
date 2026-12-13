@@ -391,6 +391,11 @@ const REFUSALS = {
     'Open the Applications page in Studio once to create your developer account, then run again.',
   application_required: 'You have more than one Application. Run again with --application=<slug>.',
   application_not_found: 'None of your Applications has that id or slug. Check --application.',
+  hosted_web_publication_conflict:
+    'Run --web=status, review the current publication, and use its version if you still want to change it.',
+  hosted_web_release_not_cancellable:
+    'Run --web=status to see whether the build has been queued or has already finished.',
+  hosted_web_domain_not_found: 'Run --web=status to check which custom domains belong to this app.',
 };
 
 function refusal(tool, body) {
@@ -491,7 +496,31 @@ export async function runImport({
     const appId = flags['web-id'];
     const releaseId = flags['web-release'];
     const variables = flags['web-variable-groups'];
+    const version = flags['web-version'];
+    const hostname = flags['web-hostname'];
     const common = { action, appId };
+    if (
+      ['promote', 'rollback', 'unpublish'].includes(action) &&
+      !(
+        typeof version === 'string' &&
+        /^\d+$/.test(version) &&
+        Number.isSafeInteger(Number(version))
+      )
+    ) {
+      throw new ImportError(
+        'Provide the current app publication version.',
+        'Run --web=status, then use --web-version=<current-version>.',
+      );
+    }
+    if (action === 'cancel' && !(typeof releaseId === 'string' && releaseId.trim())) {
+      throw new ImportError('Choose the build to cancel.', 'Use --web-release=<release-id>.');
+    }
+    if (action === 'remove-domain' && !(typeof hostname === 'string' && hostname.trim())) {
+      throw new ImportError(
+        'Choose the custom domain to remove.',
+        'Use --web-hostname=<hostname>.',
+      );
+    }
     const actions = {
       list: { action },
       create: { action, name: flags['web-name'], repoUrl, githubInstallationId },
@@ -503,12 +532,15 @@ export async function runImport({
         environment: flags.environment,
         variableGroupIds: typeof variables === 'string' ? variables.split(',').filter(Boolean) : [],
       },
+      cancel: { ...common, releaseId },
       preview: { ...common, releaseId },
       logs: { ...common, releaseId, kind: flags['web-log-kind'] ?? 'build' },
-      promote: { ...common, releaseId, expectedVersion: Number(flags['web-version'] ?? NaN) },
-      rollback: { ...common, releaseId, expectedVersion: Number(flags['web-version'] ?? NaN) },
-      'add-domain': { ...common, hostname: flags['web-hostname'] },
-      'verify-domain': { ...common, hostname: flags['web-hostname'] },
+      promote: { ...common, releaseId, expectedVersion: Number(version) },
+      rollback: { ...common, releaseId, expectedVersion: Number(version) },
+      unpublish: { ...common, expectedVersion: Number(version) },
+      'add-domain': { ...common, hostname },
+      'verify-domain': { ...common, hostname },
+      'remove-domain': { ...common, hostname },
     };
     if (typeof action !== 'string' || !Object.hasOwn(actions, action)) {
       throw new ImportError('Unknown managed web action.', 'Run pnpm agentbase:import --help.');
@@ -985,9 +1017,11 @@ Operate an AgentBase DEV web app:
   --web=status --web-id=<app-id>
   --web=deploy --web-id=<app-id> --web-release=<new-uuid> --expect-commit=<full-sha>
     --environment=Preview|Production --web-variable-groups=<id,id>
+  --web=cancel --web-id=<app-id> --web-release=<release-id>
   --web=preview|logs --web-id=<app-id> --web-release=<release-id> [--web-log-kind=runtime]
   --web=promote|rollback --web-id=<app-id> --web-release=<release-id> --web-version=<current-version>
-  --web=add-domain|verify-domain --web-id=<app-id> --web-hostname=<hostname>
+  --web=unpublish --web-id=<app-id> --web-version=<current-version>
+  --web=add-domain|verify-domain|remove-domain --web-id=<app-id> --web-hostname=<hostname>
 
   --no-open   Print the browser sign-in link instead of opening it.
   --help      Show this help without signing in.`);

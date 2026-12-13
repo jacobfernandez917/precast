@@ -226,6 +226,7 @@ an exact GitHub commit rollback. With Deploy on push off, pass
 AgentBase DEV can manage the web app separately from its agents. See
 [web app deployment](docs/INTEGRATION_AGENTBASE.md#deploy-the-web-app-on-agentbase-dev)
 for scoped Variables, private previews, publication, logs, rollback and custom domains.
+Precast v0.15.1 adds build cancellation, unpublish, and custom domain removal to the CLI.
 
 ### 5. Update it
 
