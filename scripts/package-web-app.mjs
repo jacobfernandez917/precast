@@ -72,9 +72,10 @@ function main() {
   }
 }
 
-try {
-  main();
-} catch (error) {
+function exitWithReason(error) {
   process.stderr.write(`❌ Web packaging failed. ${error.message}\n`);
+  if (process.env.PRECAST_DEBUG === '1' && error.stack) process.stderr.write(`${error.stack}\n`);
   process.exitCode = 1;
 }
+
+Promise.resolve().then(main).catch(exitWithReason);

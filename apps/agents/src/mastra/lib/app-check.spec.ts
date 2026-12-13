@@ -96,7 +96,7 @@ describe('T351-030..036 one feature happy path through the public link (option a
     const result = await checkPreviewApp(URL_, [expenses as never], { fetch: app.fetch });
     expect(result).toMatchObject({ state: 'passed', collection: 'Expenses' });
     expect(app.accounts).toHaveLength(1);
-    expect(app.accounts[0]).toMatch(/^precast-check-[a-f0-9]{12}@example\.invalid$/);
+    expect(app.accounts[0]).toMatch(new RegExp('^precast-check-[a-f0-9]{12}@example\\.invalid$'));
     expect(result.state === 'passed' && result.account).toBe(app.accounts[0]);
     expect(app.records.size).toBe(0);
   });
