@@ -301,7 +301,36 @@ pnpm agentbase:import --status                    # where the import stands; cha
 
 Telemetry needs nothing either. At deploy AgentBase injects the `OTEL_*` settings (endpoint, a managed key valid for 90 days, `http/protobuf`, `OTEL_SERVICE_NAME=agent-<agentId>` and the `agentbase.*` resource attributes), and the agent's traces, metrics and logs appear on its **Telemetry** page in Studio (§7.13).
 
-#### Package the web app for a non-production operator deployment
+#### Deploy the web app on AgentBase DEV
+
+After pushing the project and connecting its GitHub installation, use
+`pnpm agentbase:import --web=create --web-name=<name> --github-installation=<id>`.
+Keep the returned app ID. Create separate runtime Variables namespaces for
+Preview and Production. Select only the names the web app needs and pass
+`--web-runtime-vars --variable-env-file=<local-runtime-file>` to the existing
+`--create-variables` command.
+
+```bash
+pnpm agentbase:import --web=deploy --web-id=<app-id> --web-release=<new-uuid> \
+  --expect-commit=<full-sha> --environment=Preview --web-variable-groups=<namespace-id>
+pnpm agentbase:import --web=status --web-id=<app-id>
+pnpm agentbase:import --web=preview --web-id=<app-id> --web-release=<release-id>
+```
+
+Use the preview pass in your browser. Build a separate Production release with
+its own Variables before making a revision public. To publish it, run
+`--web=promote` with the app and release IDs and the app's current
+`--web-version`. Use `--web=rollback` with a previously published release
+and the current version to restore it. `--web=logs` reads build output by
+default. Add `--web-log-kind=runtime` for runtime output.
+
+Register a custom hostname using `--web=add-domain --web-id=<id>
+--web-hostname=<hostname>`. Add the returned ownership TXT record and check it
+using `--web=verify-domain`. Install the certificate validation CNAME from
+that response, then verify again. Use the returned target for the final DNS
+record once TLS is active.
+
+#### Package the web app for an operator deployment
 
 The `webApp` entry in `agentbase.import.json` describes the separate Next.js target.
 Inspect the target on AgentBase with

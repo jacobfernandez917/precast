@@ -162,6 +162,7 @@ export async function createVariables({
   namespaceId = /** @type {string | undefined} */ (undefined),
   environment,
   values,
+  runtimeOnly = false,
   fetch = globalThis.fetch,
 }) {
   const url = new URL(apiUrl);
@@ -188,7 +189,7 @@ export async function createVariables({
     value,
     environment,
     isSecret: true,
-    scope: 'both',
+    scope: runtimeOnly ? 'runtime' : 'both',
   }));
   let response;
   try {
@@ -441,6 +442,7 @@ export async function runImport({
     'github-installations',
     'github-repos',
     'web-target',
+    'web',
     'mcp-access',
     'deployments',
     'runtime',
@@ -483,6 +485,38 @@ export async function runImport({
   if (!organization) throw refusal('agentbase.whoami', { error: 'organization_required' });
   targetOrg = organization.organizationId;
   log(`Signed in as ${who.name ?? who.email ?? 'you'}, in ${organization.name}.`);
+
+  if (flags.web !== undefined) {
+    const action = flags.web;
+    const appId = flags['web-id'];
+    const releaseId = flags['web-release'];
+    const variables = flags['web-variable-groups'];
+    const common = { action, appId };
+    const actions = {
+      list: { action },
+      create: { action, name: flags['web-name'], repoUrl, githubInstallationId },
+      status: common,
+      deploy: {
+        ...common,
+        releaseId,
+        commit: flags['expect-commit'],
+        environment: flags.environment,
+        variableGroupIds: typeof variables === 'string' ? variables.split(',').filter(Boolean) : [],
+      },
+      preview: { ...common, releaseId },
+      logs: { ...common, releaseId, kind: flags['web-log-kind'] ?? 'build' },
+      promote: { ...common, releaseId, expectedVersion: Number(flags['web-version'] ?? NaN) },
+      rollback: { ...common, releaseId, expectedVersion: Number(flags['web-version'] ?? NaN) },
+      'add-domain': { ...common, hostname: flags['web-hostname'] },
+      'verify-domain': { ...common, hostname: flags['web-hostname'] },
+    };
+    if (typeof action !== 'string' || !Object.hasOwn(actions, action)) {
+      throw new ImportError('Unknown managed web action.', 'Run pnpm agentbase:import --help.');
+    }
+    const details = await ok('agentbase.hosted_web', actions[action]);
+    log(JSON.stringify(details, null, 2));
+    return { published: [], details };
+  }
 
   if (flags['web-target'] !== undefined) {
     if (!repoUrl || typeof githubInstallationId !== 'string') {
@@ -937,12 +971,23 @@ Set up GitHub and Variables:
   --web-target --github-installation=<id> [--ref=<revision>]
   --list-variables | --create-variables=<name> | --update-variables=<id>
   Use --variable-keys=<KEY,KEY> when creating or updating Variables.
+  --variable-env-file=<path> reads selected values from a separate runtime file.
+  --web-runtime-vars creates a namespace with runtime-only keys.
 
 Operate a hosted source:
   --status | --mcp-access | --deployments | --runtime=running|stopped
   --resume | --disable-auto-deploy
   --rollback=<deployment-id> --expected-active=<deployment-id>
   Use --acknowledge-sharing only after reviewing the proposed sharing.
+
+Operate an AgentBase DEV web app:
+  --web=list | --web=create --web-name=<name> --github-installation=<id>
+  --web=status --web-id=<app-id>
+  --web=deploy --web-id=<app-id> --web-release=<new-uuid> --expect-commit=<full-sha>
+    --environment=Preview|Production --web-variable-groups=<id,id>
+  --web=preview|logs --web-id=<app-id> --web-release=<release-id> [--web-log-kind=runtime]
+  --web=promote|rollback --web-id=<app-id> --web-release=<release-id> --web-version=<current-version>
+  --web=add-domain|verify-domain --web-id=<app-id> --web-hostname=<hostname>
 
   --no-open   Print the browser sign-in link instead of opening it.
   --help      Show this help without signing in.`);
@@ -958,6 +1003,10 @@ Operate a hosted source:
   }
   const variableSetup =
     flags['create-variables'] !== undefined || flags['update-variables'] !== undefined;
+  const varsEnv =
+    variableSetup && typeof flags['variable-env-file'] === 'string'
+      ? parseEnvFile(readFileSync(flags['variable-env-file'], 'utf8'))
+      : env;
   const variableKeys =
     typeof flags['variable-keys'] === 'string'
       ? [...new Set(flags['variable-keys'].split(',').map((key) => key.trim()))]
@@ -967,7 +1016,7 @@ Operate a hosted source:
     (variableKeys.length === 0 || variableKeys.some((key) => !/^[A-Z_][A-Z0-9_]*$/.test(key)))
   )
     throw new ImportError('Provide valid local variable names.', 'Use --variable-keys=<KEY,KEY>.');
-  const missing = variableKeys.filter((key) => isPlaceholder(env[key]));
+  const missing = variableKeys.filter((key) => isPlaceholder(varsEnv[key]));
   if (variableSetup && missing.length) {
     throw new ImportError(
       `Missing values in .env for ${missing.join(', ')}.`,
@@ -987,6 +1036,7 @@ Operate a hosted source:
     flags.resume ||
     flags['mcp-access'] ||
     flags['web-target'] ||
+    flags.web ||
     flags.deployments ||
     flags.runtime ||
     flags.rollback ||
@@ -1069,7 +1119,8 @@ Operate a hosted source:
         name,
         namespaceId: updating ? name : undefined,
         environment,
-        values: Object.fromEntries(variableKeys.map((key) => [key, env[key]])),
+        values: Object.fromEntries(variableKeys.map((key) => [key, varsEnv[key]])),
+        runtimeOnly: flags['web-runtime-vars'] === true,
       }),
     log: (line) => console.log(line),
   });

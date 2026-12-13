@@ -223,8 +223,9 @@ The deployment receipt in `.precast/hosted-source.json` records the target and c
 an exact GitHub commit rollback. With Deploy on push off, pass
 `--rollback=<previous-deployment-id> --expected-active=<current-deployment-id>`.
 
-For a non-production operator handoff, `pnpm package:web` builds and publishes
-the web container from one Git commit and prints its digest. See [web app packaging](docs/INTEGRATION_AGENTBASE.md#package-the-web-app-for-a-non-production-operator-deployment).
+AgentBase DEV can manage the web app separately from its agents. See
+[web app deployment](docs/INTEGRATION_AGENTBASE.md#deploy-the-web-app-on-agentbase-dev)
+for scoped Variables, private previews, publication, logs, rollback and custom domains.
 
 ### 5. Update it
 
