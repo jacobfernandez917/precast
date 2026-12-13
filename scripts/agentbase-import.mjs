@@ -440,6 +440,7 @@ export async function runImport({
     'disable-auto-deploy',
     'github-installations',
     'github-repos',
+    'web-target',
     'mcp-access',
     'deployments',
     'runtime',
@@ -482,6 +483,28 @@ export async function runImport({
   if (!organization) throw refusal('agentbase.whoami', { error: 'organization_required' });
   targetOrg = organization.organizationId;
   log(`Signed in as ${who.name ?? who.email ?? 'you'}, in ${organization.name}.`);
+
+  if (flags['web-target'] !== undefined) {
+    if (!repoUrl || typeof githubInstallationId !== 'string') {
+      throw new ImportError(
+        'Web target discovery needs a GitHub repository and connection.',
+        'Use --github-installation=<id> and, if needed, --repo-url=<url>.',
+      );
+    }
+    const target = await ok('agentbase.inspect_web_app_target', {
+      repoUrl,
+      ref: flags.ref,
+      githubInstallationId,
+    });
+    if (!target.webApp) {
+      throw new ImportError(
+        'This revision declares no web target.',
+        'Check agentbase.import.json.',
+      );
+    }
+    log(JSON.stringify(target, null, 2));
+    return { published: [] };
+  }
 
   if (flags['github-setup'] !== undefined || flags['github-resume'] !== undefined) {
     if (!setupGithub || typeof (flags['github-setup'] ?? flags['github-resume']) !== 'string')
@@ -911,6 +934,7 @@ Deploy pushed source:
 Set up GitHub and Variables:
   --github-installations | --github-repos --github-installation=<id>
   --github-setup=<name> [--github-org=<owner>] | --github-resume=<id>
+  --web-target --github-installation=<id> [--ref=<revision>]
   --list-variables | --create-variables=<name> | --update-variables=<id>
   Use --variable-keys=<KEY,KEY> when creating or updating Variables.
 
@@ -962,6 +986,7 @@ Operate a hosted source:
     flags.status ||
     flags.resume ||
     flags['mcp-access'] ||
+    flags['web-target'] ||
     flags.deployments ||
     flags.runtime ||
     flags.rollback ||

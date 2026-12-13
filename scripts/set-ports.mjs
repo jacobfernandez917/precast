@@ -183,7 +183,18 @@ export async function main() {
     counter,
   );
   // AgentBase import contract: `port` is the agents CONTAINER port it probes.
-  edit('agentbase.import.json', [[/("port":\s*)\d+/, `$1${mastra}`]], counter);
+  const manifestPath = join(rootDir, 'agentbase.import.json');
+  if (existsSync(manifestPath)) {
+    const original = readFileSync(manifestPath, 'utf8');
+    const manifest = JSON.parse(original);
+    if (manifest.port !== mastra || (manifest.webApp && manifest.webApp.port !== web)) {
+      manifest.port = mastra;
+      if (manifest.webApp) manifest.webApp.port = web;
+      writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
+      counter.changed++;
+      console.log('  ✎ agentbase.import.json');
+    }
+  }
   edit(
     'apps/agents/src/mastra/index.ts',
     [[/(MASTRA_PORT \(default )\d+(\))/, `$1${mastra}$2`]],

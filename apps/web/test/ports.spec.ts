@@ -36,6 +36,12 @@ describe('port block: bounded and consecutive', () => {
   const agents = envPort('MASTRA_PORT');
   const web = envPort('WEB_PORT');
 
+  it('declares both runtime ports for packaging and hosted import', () => {
+    const manifest = JSON.parse(readFileSync(join(REPO_ROOT, 'agentbase.import.json'), 'utf8'));
+    expect(manifest.port).toBe(agents);
+    expect(manifest.webApp.port).toBe(web);
+  });
+
   it.each([
     ['agents', agents],
     ['web', web],

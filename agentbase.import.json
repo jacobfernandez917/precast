@@ -4,6 +4,12 @@
   "port": 45000,
   "authEnv": "AGENT_API_TOKEN",
   "requiredEnv": ["DATABASE_URL"],
+  "webApp": {
+    "dockerfile": "apps/web/Dockerfile",
+    "port": 45001,
+    "readinessPath": "/api/ready",
+    "requiredRuntimeEnv": ["DATABASE_URL", "BETTER_AUTH_SECRET"]
+  },
   "computer": {
     "agents": ["scaffold-builder"],
     "needs": {

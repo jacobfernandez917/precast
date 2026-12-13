@@ -223,6 +223,9 @@ The deployment receipt in `.precast/hosted-source.json` records the target and c
 an exact GitHub commit rollback. With Deploy on push off, pass
 `--rollback=<previous-deployment-id> --expected-active=<current-deployment-id>`.
 
+For a non-production operator handoff, `pnpm package:web` builds and publishes
+the web container from one Git commit and prints its digest. See [web app packaging](docs/INTEGRATION_AGENTBASE.md#package-the-web-app-for-a-non-production-operator-deployment).
+
 ### 5. Update it
 
 In Raya, the Scaffold Builder can create the same private record workspace from a confirmed conversational brief or a PDF PRD. A requested total follows the displayed records after filtering.

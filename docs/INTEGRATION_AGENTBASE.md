@@ -301,6 +301,25 @@ pnpm agentbase:import --status                    # where the import stands; cha
 
 Telemetry needs nothing either. At deploy AgentBase injects the `OTEL_*` settings (endpoint, a managed key valid for 90 days, `http/protobuf`, `OTEL_SERVICE_NAME=agent-<agentId>` and the `agentbase.*` resource attributes), and the agent's traces, metrics and logs appear on its **Telemetry** page in Studio (§7.13).
 
+#### Package the web app for a non-production operator deployment
+
+The `webApp` entry in `agentbase.import.json` describes the separate Next.js target.
+Inspect the target on AgentBase with
+`pnpm agentbase:import --web-target --github-installation=<id> --ref=<commit-or-branch>`.
+It returns the commit and runtime variable names through your GitHub connection.
+From a clean project with a committed web target, a platform operator with registry access
+can package one revision:
+
+```bash
+pnpm --silent package:web --commit="$(git rev-parse HEAD)" --repository="<registry>/<repository>" > web-release.json
+```
+
+The build uses the files in that commit and records the image digest. Put the release
+record outside the project or leave it untracked. The host injects web runtime
+secrets separately from the agents. `/api/ready` returns HTTP 200 after sign-in
+initialization succeeds, while `/api/health` stays available for diagnostics.
+This operator handoff is separate from `pnpm agentbase:import`.
+
 ### 4B. Environment variables (Variables → namespaces → environments)
 
 Imported agents get their env from AgentBase **Variables** (Studio → **Variables**), organised as **namespace → environment → variable**:
