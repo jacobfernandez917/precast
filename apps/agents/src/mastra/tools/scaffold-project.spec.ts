@@ -142,6 +142,57 @@ beforeEach(() => {
   });
 });
 
+describe('T-342 product from a conversational brief', () => {
+  it('materializes the product through the same guarded build path as a PDF', async () => {
+    vi.stubEnv('PRECAST_AGENT_MODE', 'scaffold-builder');
+    vi.stubEnv('PRECAST_PRD_BUILD_ENABLED', '1');
+    vi.stubEnv('PRECAST_SERVICE_SETUP_ENABLED', '1');
+    const brief = {
+      title: 'Pocket Ledger',
+      mission: 'Track household expenses.',
+      audience: 'Individuals',
+      agentJob: 'Help categorize expenses.',
+      collections: [
+        {
+          id: 'expenses',
+          label: 'Expenses',
+          singular: 'Expense',
+          totalField: 'amount',
+          fields: [
+            { id: 'amount', label: 'Amount', type: 'number' as const, required: true, choices: [] },
+          ],
+        },
+      ],
+      acceptanceCriteria: ['Show the total of the filtered expenses.'],
+    };
+    try {
+      await expect(scaffoldProject({ ...input, brief })).resolves.toMatchObject({
+        state: 'succeeded',
+        product: {
+          title: 'Pocket Ledger',
+          sourceName: 'Conversation brief',
+          collections: ['Expenses'],
+        },
+      });
+      expect(calls.commands.findIndex(({ id }) => id === 'product')).toBeLessThan(
+        calls.commands.findIndex(({ id }) => id === 'services'),
+      );
+      const uploaded = calls.writeProjectInput.mock.calls[0]?.[4];
+      expect(JSON.parse(uploaded)).toMatchObject({
+        projectName: input.projectName,
+        blueprint: brief,
+      });
+      expect(calls.loadPrdDraft).not.toHaveBeenCalled();
+      expect(calls.settlePrdDraft).not.toHaveBeenCalled();
+      calls.pendingPrdDraft.mockResolvedValueOnce({ id: 'pending-pdf' });
+      await expect(scaffoldProject({ ...input, brief })).rejects.toThrow(/pending PRD/);
+      expect(calls.createRun).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+});
+
 describe('AGT-039 PRD Computer orchestration', () => {
   const prdId = '00000000-0000-4000-8000-000000000001';
   it('never falls back to a plain scaffold when a PRD was not read successfully', async () => {

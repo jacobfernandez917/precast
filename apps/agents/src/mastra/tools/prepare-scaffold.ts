@@ -12,6 +12,8 @@ export const scaffoldPreferences = z.object({
   database: z.enum(['managed-postgres', 'existing-postgres', 'later']).optional(),
   useDefaults: z.boolean().default(false),
   prdId: z.string().uuid().optional(),
+  brief: scaffoldProjectInput.shape.brief,
+  preview: scaffoldProjectInput.shape.preview.removeDefault().optional(),
 });
 
 const preparationResult = z.discriminatedUnion('state', [
@@ -74,19 +76,32 @@ export function prepareScaffold(
 
   const connected = model === 'gemini' && database !== 'later';
   const reuse = connected && (reuseOnly || database === 'existing-postgres');
+  if ((preferences.brief || preferences.prdId) && !connected)
+    return {
+      state: 'question',
+      field: 'product',
+      question:
+        'Building this app needs approved Gemini and Postgres connections. Would you like to connect both now, or pause the app build?',
+    };
+  const preview = connected ? (preferences.preview ?? 'srv.us') : 'off';
   return {
     state: 'ready',
     execution: {
       projectName: projectName.data,
       theme,
       services: connected ? (reuse ? 'existing-postgres-gemini' : 'hannibal-gemini') : 'deferred',
-      preview: connected ? 'srv.us' : 'off',
+      preview,
+      ...(preferences.brief ? { brief: preferences.brief } : {}),
       ...(preferences.prdId ? { prdId: preferences.prdId } : {}),
     },
     note: reuse
-      ? 'Reuse only the saved approved database, connect Gemini, then start the app and return its verified public link. No database will be provisioned.'
+      ? preview === 'off'
+        ? 'Reuse only the saved approved database and connect Gemini. Keep the preview private. No database will be provisioned.'
+        : 'Reuse only the saved approved database, connect Gemini, then start the app and return its verified public link. No database will be provisioned.'
       : connected
-        ? 'Use the saved approved connections, then start the app and return its verified public link automatically.'
+        ? preview === 'off'
+          ? 'Use the saved approved connections and keep the preview private.'
+          : 'Use the saved approved connections, then start the app and return its verified public link automatically.'
         : 'This builder connects Gemini and managed Postgres together. Because a connection was deferred, both connections and the public preview remain deferred; the project will be scaffolded and built only.',
   };
 }
@@ -137,17 +152,10 @@ export async function prepareScaffoldWithPrd(
     }),
   );
   const supplied = Object.fromEntries(
-    Object.entries(input).filter(([, value]) => value !== undefined),
+    Object.entries(input).filter(([key, value]) => key !== 'brief' && value !== undefined),
   );
   const result = prepareScaffold({ ...inferred, ...supplied });
   if (result.state === 'ready') await bindPrdDraft(input.prdId, result.execution.projectName);
-  if (result.state === 'ready' && result.execution.services === 'deferred')
-    return {
-      state: 'question',
-      field: 'product',
-      question:
-        'Building this app needs the approved Gemini and managed Postgres connections. Would you like to connect both now, or pause the app build?',
-    };
   return result;
 }
 

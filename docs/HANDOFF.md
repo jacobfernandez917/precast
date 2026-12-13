@@ -12,6 +12,8 @@
 
 ## 1. Current state (overwrite on each handoff)
 
+T-342 routes a confirmed conversational product brief through the existing guarded PRD materializer. PDF builds retain the original attachment source. An explicitly chosen numeric total follows the filtered records.
+
 Precast v0.14.0 packages the scaffold's T-536 hosted lifecycle commands.
 Precast v0.14.1 adds offline command help. Use the release
 ledger for derived projects and update the Claude Code marketplace for the companion skill.

@@ -225,6 +225,8 @@ an exact GitHub commit rollback. With Deploy on push off, pass
 
 ### 5. Update it
 
+In Raya, the Scaffold Builder can create the same private record workspace from a confirmed conversational brief or a PDF PRD. A requested total follows the displayed records after filtering.
+
 Precast v0.14.0 includes the hosted lifecycle commands above.
 Precast v0.14.1 also provides offline command help with `pnpm agentbase:import --help`. For an existing project, preview
 the release with `pnpm precast:update --ref=v0.14.0`. The new hosted operations require an

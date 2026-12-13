@@ -54,6 +54,7 @@ export const prdBlueprintSchema = z
             label: z.string().min(1).max(80),
             singular: z.string().min(1).max(80),
             fields: z.array(prdFieldSchema).min(1).max(16),
+            totalField: identifier.optional(),
           })
           .strict(),
       )
@@ -72,6 +73,17 @@ export const prdBlueprintSchema = z
           message: 'Collection identifiers must be unique.',
         });
       collections.add(collection.id);
+      if (
+        collection.totalField &&
+        !collection.fields.some(
+          (field) => field.id === collection.totalField && field.type === 'number',
+        )
+      )
+        ctx.addIssue({
+          code: 'custom',
+          path: ['collections', i, 'totalField'],
+          message: 'The total must reference a numeric field in this collection.',
+        });
       const fields = new Set<string>();
       for (const [j, field] of collection.fields.entries()) {
         if (fields.has(field.id) || ['__proto__', 'constructor', 'prototype'].includes(field.id))

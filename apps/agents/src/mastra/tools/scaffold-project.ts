@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
+import { prdBlueprintSchema } from '@precast/shared';
 import {
   AgentBaseComputerClient,
   type ComputerCommand,
@@ -57,6 +58,7 @@ export const scaffoldProjectInput = z.object({
   services: z.enum(['deferred', 'hannibal-gemini', 'existing-postgres-gemini']).default('deferred'),
   preview: z.enum(['off', 'srv.us']).default('srv.us'),
   prdId: z.string().uuid().optional(),
+  brief: prdBlueprintSchema.optional(),
 });
 
 const commandResultSchema = z.object({
@@ -131,6 +133,10 @@ export async function scaffoldProject(
     throw new Error(
       'This conversation has a pending PRD. Read it successfully and include its draft ID, or explicitly discard it before a plain scaffold. No project was created.',
     );
+  if (parsed.prdId && parsed.brief)
+    throw new Error(
+      'Use the saved PRD or conversational requirements for this build. No project was created.',
+    );
   const connected = parsed.services !== 'deferred';
   const reuse = parsed.services === 'existing-postgres-gemini';
   if (connected && (resolveDatabaseSetupMode() === 'existing') !== reuse)
@@ -144,13 +150,15 @@ export async function scaffoldProject(
       `That PRD was read for ${draftFor}, so it cannot be the brief for ${parsed.projectName}. No project was created.`,
     );
   if (
-    draft &&
+    (draft || parsed.brief) &&
     (resolveAgentMode() !== 'scaffold-builder' ||
       process.env.PRECAST_PRD_BUILD_ENABLED !== '1' ||
       !connected)
   )
     throw new Error(
-      'PRD app building requires the enabled builder gate and approved Gemini/Postgres connections. No project was created.',
+      draft
+        ? 'PRD app building requires the enabled builder gate and approved Gemini/Postgres connections. No project was created.'
+        : 'Building a conversational product requires the enabled builder gate and approved Gemini/Postgres connections. No project was created.',
     );
   if (
     draft &&
@@ -161,6 +169,25 @@ export async function scaffoldProject(
     throw new Error(
       'Resolve the missing or unsupported PRD requirements before building. No project was created.',
     );
+  const blueprint = draft?.analysis.blueprint ?? parsed.brief;
+  const sourceText =
+    draft?.sourceText ??
+    (blueprint
+      ? [
+          '# ' + blueprint.title,
+          blueprint.mission,
+          ...blueprint.acceptanceCriteria.map((criterion) => '- ' + criterion),
+        ].join('\n\n')
+      : '');
+  const product = blueprint
+    ? {
+        blueprint,
+        sourceText,
+        sourceName: draft?.sourceName ?? 'Conversation brief',
+        sourceHash: draft?.sourceHash ?? createHash('sha256').update(sourceText).digest('hex'),
+        clarifications: draft?.answers ?? [],
+      }
+    : undefined;
   const previewRequested = connected && parsed.preview === 'srv.us';
   if (
     previewRequested &&
@@ -190,7 +217,7 @@ export async function scaffoldProject(
   const verifier = connected ? createServiceVerifier(parsed.projectName, reuse) : undefined;
   const seed = createHash('sha256')
     .update(
-      `${proof.agentbaseChain}\u0000${parsed.projectName}\u0000${parsed.theme}\u0000${parsed.services}\u0000${parsed.preview}\u0000${draft?.sourceHash ?? ''}`,
+      `${proof.agentbaseChain}\u0000${parsed.projectName}\u0000${parsed.theme}\u0000${parsed.services}\u0000${parsed.preview}\u0000${product ? createHash('sha256').update(JSON.stringify(product)).digest('hex') : ''}`,
     )
     .digest('hex');
   const commands: ComputerCommand[] = [
@@ -276,10 +303,10 @@ export async function scaffoldProject(
         },
       ],
     });
-  if (draft)
+  if (product)
     commands.splice(2, 0, {
       id: 'product',
-      label: 'Build the product from its PRD',
+      label: 'Build the requested product',
       executable: 'node',
       argv: ['scripts/apply-prd.mjs', `--project-name=${parsed.projectName}`],
       cwd: projectPath,
@@ -349,7 +376,7 @@ export async function scaffoldProject(
     }
     claimed = folder === 'claimed';
     for (const command of commands) {
-      if (command.id === 'product' && draft) {
+      if (command.id === 'product' && product) {
         failedStage = 'product-input';
         await client.writeProjectInput(
           run.id,
@@ -358,11 +385,7 @@ export async function scaffoldProject(
           `${projectPath}/.precast/prd-build.json`,
           JSON.stringify({
             projectName: parsed.projectName,
-            sourceName: draft.sourceName,
-            sourceText: draft.sourceText,
-            sourceHash: draft.sourceHash,
-            blueprint: draft.analysis.blueprint,
-            clarifications: draft.answers,
+            ...product,
           }),
           seed,
         );
@@ -448,10 +471,7 @@ export async function scaffoldProject(
       await checkPublicPreview(report.url, previewBuild(result.stdout));
       // T-351 (option a): one happy path through the app itself before the link is handed over.
       failedStage = 'app-check';
-      const appCheck = await checkPreviewApp(
-        report.url,
-        draft?.analysis.blueprint?.collections ?? [],
-      );
+      const appCheck = await checkPreviewApp(report.url, product?.blueprint.collections ?? []);
       failedStage = 'preview-handoff';
       const ready = await client.projectPreview(run.id, 'handoff', { ...binding, url: report.url });
       preview = scaffoldProjectSuccess.shape.preview.unwrap().parse(ready);
@@ -511,13 +531,13 @@ export async function scaffoldProject(
     steps,
     ...(services ? { services } : {}),
     ...(preview ? { preview } : {}),
-    ...(draft?.analysis.blueprint
+    ...(product
       ? {
           product: {
-            title: draft.analysis.blueprint.title,
-            sourceName: draft.sourceName,
-            sourceHash: draft.sourceHash,
-            collections: draft.analysis.blueprint.collections.map((c) => c.label),
+            title: product.blueprint.title,
+            sourceName: product.sourceName,
+            sourceHash: product.sourceHash,
+            collections: product.blueprint.collections.map((c) => c.label),
             documents: [
               'docs/PRD.md',
               'docs/DATA_MODEL.md',

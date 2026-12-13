@@ -19,6 +19,8 @@ Tiptap. Editor documents are converted to Markdown text before A2A; no editor HT
 
 ## 0. How to Use This File
 
+T-342 adds product materialization for conversational briefs, private build selection, and filtered numeric totals shared with the PDF path.
+
 Record the project's current decisions, blockers, coverage and next work. Never store credentials or personal data here. Read `HANDOFF.md` and any local maintainer instructions before editing.
 
 ## 1. Project Snapshot

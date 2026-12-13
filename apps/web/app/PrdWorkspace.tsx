@@ -147,6 +147,13 @@ export function PrdWorkspace({ brief }: { brief: PrdBlueprint }) {
   const visible = records.filter((record) =>
     Object.values(record.data).join(' ').toLowerCase().includes(search.toLowerCase()),
   );
+  const totalField = collection.fields.find((field) => field.id === collection.totalField);
+  const total =
+    totalField &&
+    visible.reduce((sum, record) => {
+      const value = record.data[totalField.id];
+      return sum + (typeof value === 'number' ? value : 0);
+    }, 0);
   return (
     <div className="flex min-h-0 flex-col gap-6">
       <AccountBar email={session.user.email} />
@@ -184,6 +191,12 @@ export function PrdWorkspace({ brief }: { brief: PrdBlueprint }) {
             value={search}
             onChange={setSearch}
           />
+          {totalField && total !== undefined && (
+            <Text type="supporting">
+              {totalField.label} total for shown records:{' '}
+              {new Intl.NumberFormat(undefined, { maximumSignificantDigits: 12 }).format(total)}
+            </Text>
+          )}
           {visible.length === 0 && (
             <Card>
               <Text>
