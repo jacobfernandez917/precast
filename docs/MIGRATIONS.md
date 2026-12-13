@@ -104,6 +104,20 @@ says so** — silence means the entry is incomplete, not that there's nothing to
 
 ## 4. Releases
 
+## v0.15.0 — Managed Precast web apps on AgentBase DEV (2026-12-14)
+
+**Automatic.** Run `pnpm precast:update --apply --ref=v0.15.0` to sync the
+managed import and packaging scripts. The existing agent import stays available.
+
+**Project files.** Add the upstream `webApp` block to `agentbase.import.json`
+with the project's existing web Dockerfile and port. Copy the upstream
+`apps/web/app/api/ready/route.ts` when using Precast's Better Auth setup, or
+set the manifest to your own readiness endpoint. Add `package:web` from the
+upstream `package.json` if you need the operator packaging command.
+
+**Then deploy.** Use the [AgentBase DEV web workflow](INTEGRATION_AGENTBASE.md#deploy-the-web-app-on-agentbase-dev)
+with separate Preview and Production Variables namespaces.
+
 ## v0.14.1 — Offline help for the AgentBase import CLI (2026-12-13)
 
 **What changed.** `pnpm agentbase:import --help` now lists supported commands before reading
