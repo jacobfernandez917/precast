@@ -44,7 +44,7 @@ const AgentCards = dynamic(() => import('./a2ui/AgentCards').then((m) => m.Agent
  * that finishes after a reset changes nothing here, typed message or card press
  * alike (see `lib/chat-turns.ts`).
  *
- * SCROLLING: the card fills the screen, the turns scroll inside it, and the
+ * SCROLLING: the conversation fills the screen, the turns scroll inside it, and the
  * message box stays at its bottom. A new turn brings the log to its end. Cards
  * load client-side and grow a turn after it lands, so the log follows that
  * growth too, unless the reader has scrolled up to read.
@@ -171,28 +171,30 @@ export function AgentChat({ presentation = 'demo' }: { presentation?: 'demo' | '
     await sendTurn({ action: press }, `Pressed ${label}${selection}`);
   }
 
-  return (
-    <Card className="flex min-h-0 flex-1 flex-col">
-      <div className="flex min-h-0 flex-1 flex-col gap-4">
-        <div className="flex items-start justify-between gap-4">
-          <Heading level={2}>{isAssistant ? 'Conversation' : 'Agent chat (A2A)'}</Heading>
-          {turns.length > 0 && (
-            <Button
-              label={isAssistant ? 'New conversation' : 'Start over'}
-              type="button"
-              variant="secondary"
-              onClick={startNewConversation}
-            />
-          )}
-        </div>
+  const isLanding = !isAssistant && turns.length === 0 && !streamingText;
+  const Frame = isAssistant ? Card : 'section';
 
-        {!isAssistant && (
-          <TextInput
-            label="Agent"
-            value={agentId}
-            onChange={setAgentId}
-            placeholder="example-agent"
-          />
+  return (
+    <Frame className="flex min-h-0 flex-1 flex-col">
+      <div
+        className={`flex min-h-0 flex-1 flex-col gap-4 ${isAssistant ? '' : 'mx-auto w-full max-w-3xl py-4'} ${isLanding ? 'justify-center-safe overflow-y-auto' : ''}`}
+      >
+        {isLanding ? (
+          <div className="mb-2 text-center">
+            <Heading level={2}>What can I help you with?</Heading>
+          </div>
+        ) : (
+          <div className="flex items-center justify-between gap-4">
+            <Heading level={2}>Conversation</Heading>
+            {turns.length > 0 && (
+              <Button
+                label={isAssistant ? 'New conversation' : 'Start over'}
+                type="button"
+                variant="secondary"
+                onClick={startNewConversation}
+              />
+            )}
+          </div>
         )}
 
         <div
@@ -200,7 +202,7 @@ export function AgentChat({ presentation = 'demo' }: { presentation?: 'demo' | '
           role="log"
           aria-label="Conversation"
           tabIndex={0}
-          className="min-h-0 flex-1 overflow-y-auto"
+          className={isLanding ? 'hidden' : 'min-h-0 flex-1 overflow-y-auto'}
         >
           <div className="flex flex-col gap-3">
             {turns.map((turn, i) => (
@@ -251,11 +253,9 @@ export function AgentChat({ presentation = 'demo' }: { presentation?: 'demo' | '
                 </Markdown>
               </div>
             )}
-            {turns.length > 0 && (
+            {isAssistant && turns.length > 0 && (
               <Text type="supporting">
-                {isAssistant
-                  ? 'The assistant works with details you share in this conversation.'
-                  : 'This agent remembers the turns above. Tell it your name, start over, then ask for it — the thread resets, but what it saved about you carries across. Ask for a card to see buttons it can draw.'}
+                The assistant works with details you share in this conversation.
               </Text>
             )}
           </div>
@@ -269,11 +269,24 @@ export function AgentChat({ presentation = 'demo' }: { presentation?: 'demo' | '
         />
 
         {error && (
-          <div className="rounded-lg border border-border bg-surface p-3">
+          <div role="alert" className="rounded-lg border border-border bg-surface p-3">
             <Text color="accent">{error}</Text>
           </div>
         )}
+        {!isAssistant && (
+          <details className="max-w-xs">
+            <summary className="cursor-pointer text-sm text-secondary">Agent settings</summary>
+            <div className="pt-2">
+              <TextInput
+                label="Agent"
+                value={agentId}
+                onChange={setAgentId}
+                placeholder="example-agent"
+              />
+            </div>
+          </details>
+        )}
       </div>
-    </Card>
+    </Frame>
   );
 }

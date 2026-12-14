@@ -17,6 +17,16 @@
 
 ---
 
+## Default web layouts
+
+The Better Auth sign-in page adapts [Astryx Login Split](https://astryx.atmeta.com/templates?preview=login-split).
+Replace `apps/web/public/sign-in-placeholder.webp` with your project's image. The photo is
+decorative and the form fills the screen on narrow layouts.
+
+Text chat adapts [Astryx AI Chat Landing](https://astryx.atmeta.com/templates?preview=ai-chat-landing).
+An empty conversation starts with one centered composer. A reply opens the transcript and keeps
+the composer on screen. The layout uses the project's selected APC theme on both screens.
+
 ## 1. The seven themes
 
 | Theme                | Id           | Character                                                                 |

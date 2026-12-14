@@ -24,7 +24,28 @@ test.describe('home page', () => {
     await signedIn(page, 'jamie@example.com');
     await page.goto('/');
     await expect(page.getByText('Signed in as jamie@example.com')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'What can I help you with?' })).toBeVisible();
+    await expect(page.getByRole('log', { name: 'Conversation' })).toBeHidden();
     await expect(page.getByPlaceholder('Type a message for the agent...')).toBeVisible();
+    await page.getByText('Agent settings', { exact: true }).click();
+    await expect(page.getByRole('textbox', { name: 'Agent', exact: true })).toHaveValue(
+      'example-agent',
+    );
+  });
+
+  test('the split sign-in shows the placeholder at desktop width and hides it on mobile', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 820 });
+    await page.goto('/sign-in');
+    const image = page.locator('img[src="/sign-in-placeholder.webp"]');
+    await expect(image).toBeVisible();
+    await expect
+      .poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth))
+      .toBeGreaterThan(0);
+    await page.setViewportSize({ width: 390, height: 780 });
+    await expect(image).toBeHidden();
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   });
 
   // The page used to fetch its own /api/health through the request's Host

@@ -1,7 +1,6 @@
 'use client';
 
 import { Button } from '@astryxdesign/core/Button';
-import { Card } from '@astryxdesign/core/Card';
 import { Heading } from '@astryxdesign/core/Heading';
 import { Text } from '@astryxdesign/core/Text';
 import { AccountBar } from './AccountBar';
@@ -15,12 +14,20 @@ import { authClient } from './lib/auth-client';
 export function HomeChat() {
   const { data, isPending } = authClient.useSession();
 
-  if (isPending) return <Text type="supporting">Checking whether you are signed in…</Text>;
-
-  if (!data) {
-    return (
-      <Card>
-        <div className="flex flex-col gap-3">
+  return (
+    <>
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border py-3">
+        <Heading level={1}>Precast</Heading>
+        {data && <AccountBar email={data.user.email} />}
+      </header>
+      {isPending ? (
+        <div className="flex flex-1 items-center justify-center" role="status">
+          <Text type="supporting">Checking whether you are signed in…</Text>
+        </div>
+      ) : data ? (
+        <AgentChat />
+      ) : (
+        <section className="mx-auto flex max-w-sm flex-1 flex-col items-center justify-center gap-3 text-center">
           <Heading level={2}>Sign in to chat with your agent</Heading>
           <Text type="supporting">
             Your conversations are kept with your account, so the agent remembers you on any device
@@ -29,16 +36,8 @@ export function HomeChat() {
           <div>
             <Button label="Sign in" variant="primary" href="/sign-in" />
           </div>
-        </div>
-      </Card>
-    );
-  }
-
-  // Fills the rest of the screen, so the chat's own log scrolls and the page does not.
-  return (
-    <div className="flex min-h-0 flex-1 flex-col gap-6">
-      <AccountBar email={data.user.email} />
-      <AgentChat />
-    </div>
+        </section>
+      )}
+    </>
   );
 }

@@ -116,18 +116,11 @@ export function RichTextComposer({
   }
 
   return (
-    <form
-      onSubmit={submitForm}
-      aria-label="Message composer"
-      className="flex flex-col gap-2 sm:flex-row sm:items-end"
-    >
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <div className="precast-composer overflow-hidden rounded-lg border border-border bg-surface">
-          <div
-            role="toolbar"
-            aria-label="Message formatting"
-            className="flex flex-wrap gap-1 border-b border-border p-1"
-          >
+    <form onSubmit={submitForm} aria-label="Message composer" className="flex flex-col gap-2">
+      <div className="precast-composer min-w-0 overflow-hidden rounded-xl border border-border bg-surface">
+        <EditorContent editor={editor} />
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border p-2">
+          <div role="toolbar" aria-label="Message formatting" className="flex flex-wrap gap-1">
             <ToggleButton
               label="Bold"
               size="sm"
@@ -157,17 +150,16 @@ export function RichTextComposer({
               onPressedChange={() => editor?.chain().focus().toggleOrderedList().run()}
             />
           </div>
-          <EditorContent editor={editor} />
+          <Button
+            label={isSending ? `Working…${elapsedSeconds ? ` ${elapsedSeconds}s` : ''}` : 'Send'}
+            type="submit"
+            variant="primary"
+            isLoading={isSending}
+            isDisabled={editorState.isEmpty}
+          />
         </div>
-        <Text type="supporting">Enter to send · Shift+Enter for a new line</Text>
       </div>
-      <Button
-        label={isSending ? `Working…${elapsedSeconds ? ` ${elapsedSeconds}s` : ''}` : 'Send'}
-        type="submit"
-        variant="primary"
-        isLoading={isSending}
-        isDisabled={editorState.isEmpty}
-      />
+      <Text type="supporting">Enter to send · Shift+Enter for a new line</Text>
     </form>
   );
 }

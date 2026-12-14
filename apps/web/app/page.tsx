@@ -16,11 +16,7 @@ export default function Home() {
       </main>
     );
   return (
-    <main className="mx-auto flex h-dvh max-w-2xl flex-col justify-center gap-6 p-8">
-      <div className="flex flex-col gap-2">
-        <Heading level={1}>Precast</Heading>
-        <Text type="supporting">Chat with your agent. It remembers you across devices.</Text>
-      </div>
+    <main className="mx-auto flex h-dvh min-h-0 max-w-5xl flex-col px-4 sm:px-8">
       <HomeChat />
     </main>
   );
