@@ -4,7 +4,7 @@ import { Button } from '@astryxdesign/core/Button';
 import { Heading } from '@astryxdesign/core/Heading';
 import { Text } from '@astryxdesign/core/Text';
 import { AccountBar } from './AccountBar';
-import { AgentChat } from './AgentChat';
+import { AssistantHome } from './AssistantHome';
 import { authClient } from './lib/auth-client';
 
 /**
@@ -25,7 +25,7 @@ export function HomeChat() {
           <Text type="supporting">Checking whether you are signed in…</Text>
         </div>
       ) : data ? (
-        <AgentChat />
+        <AssistantHome key={data.user.id} userId={data.user.id} name={data.user.name} />
       ) : (
         <section className="mx-auto flex max-w-sm flex-1 flex-col items-center justify-center gap-3 text-center">
           <Heading level={2}>Sign in to chat with your agent</Heading>

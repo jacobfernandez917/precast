@@ -23,9 +23,18 @@ The Better Auth sign-in page adapts [Astryx Login Split](https://astryx.atmeta.c
 Replace `apps/web/public/sign-in-placeholder.webp` with your project's image. The photo is
 decorative and the form fills the screen on narrow layouts.
 
-Text chat adapts [Astryx AI Chat Landing](https://astryx.atmeta.com/templates?preview=ai-chat-landing).
-An empty conversation starts with one centered composer. A reply opens the transcript and keeps
-the composer on screen. The layout uses the project's selected APC theme on both screens.
+The default text-chat home uses the project's APC theme. It opens with suggested prompts and a
+rich-text composer, optional browser dictation, and text or Markdown attachments you can review
+before sending. Saved chats can be searched or grouped by project on the same browser and
+account. The work area keeps reference tabs open alongside chat. Use this landing only for text
+chat when the prompt, PRD, and every supplied document leave UI unspecified. Projects with UI
+requirements use their prescribed entry point. The generated PRD records workspace keeps its
+own layout.
+
+For a model picker, set the web build variable `NEXT_PUBLIC_CHAT_MODELS` to a JSON list
+such as `[{"label":"Fast","agentId":"quick-assistant"}]`. Point each entry to a deployed agent
+that is already configured to use the corresponding model. The picker routes through the same
+signed-in A2A endpoint. The selected agent stays fixed for each conversation.
 
 ## 1. The seven themes
 

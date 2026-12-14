@@ -7,12 +7,15 @@ import { Button } from '@astryxdesign/core/Button';
 import { Text } from '@astryxdesign/core/Text';
 import { ToggleButton } from '@astryxdesign/core/ToggleButton';
 import { useEffect, useMemo, useRef, type FormEvent } from 'react';
+import { ComposerInputs } from './ComposerInputs';
 import { composerDocumentToMarkdown } from './lib/composer-markdown';
 
 interface RichTextComposerProps {
   placeholder: string;
   isSending: boolean;
   elapsedSeconds: number;
+  extraInputs?: boolean;
+  suggestion?: { text: string } | undefined;
   onSend: (message: string) => Promise<boolean>;
 }
 
@@ -30,6 +33,8 @@ export function RichTextComposer({
   isSending,
   elapsedSeconds,
   onSend,
+  suggestion,
+  extraInputs,
 }: RichTextComposerProps) {
   const editorRef = useRef<Editor | null>(null);
   const onSendRef = useRef(onSend);
@@ -95,6 +100,31 @@ export function RichTextComposer({
     editorRef.current = editor;
   }, [editor]);
 
+  useEffect(() => {
+    if (editor && suggestion) {
+      editor
+        .chain()
+        .focus()
+        .command(({ tr }) => {
+          tr.insertText(suggestion.text);
+          return true;
+        })
+        .run();
+    }
+  }, [editor, suggestion]);
+
+  function insertText(text: string) {
+    if (isSendingRef.current) return;
+    editor
+      ?.chain()
+      .focus('end')
+      .command(({ tr }) => {
+        tr.insertText(text);
+        return true;
+      })
+      .run();
+  }
+
   const editorState =
     useEditorState({
       editor,
@@ -158,6 +188,11 @@ export function RichTextComposer({
             isDisabled={editorState.isEmpty}
           />
         </div>
+        {extraInputs && (
+          <div className="border-t border-border px-2 py-1">
+            <ComposerInputs disabled={!editor || isSending} onInsert={insertText} />
+          </div>
+        )}
       </div>
       <Text type="supporting">Enter to send · Shift+Enter for a new line</Text>
     </form>

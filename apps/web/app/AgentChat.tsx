@@ -1,13 +1,14 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { Heading } from '@astryxdesign/core/Heading';
 import { Markdown } from '@astryxdesign/core/Markdown';
 import { Text } from '@astryxdesign/core/Text';
+import { z } from 'zod';
 import type { A2aTransport } from './lib/a2a-client';
 import { createConversationGate, interpretRouteReply } from './lib/chat-turns';
 import type { CardPress } from './a2ui/AgentCards';
@@ -49,18 +50,61 @@ const AgentCards = dynamic(() => import('./a2ui/AgentCards').then((m) => m.Agent
  * load client-side and grow a turn after it lands, so the log follows that
  * growth too, unless the reader has scrolled up to read.
  */
-interface Turn {
+export interface ChatTurn {
   question: string;
   answer: string;
   a2ui: unknown[];
   via: A2aTransport;
 }
 
-export function AgentChat({ presentation = 'demo' }: { presentation?: 'demo' | 'assistant' } = {}) {
+// These options route to deployed agents with their own configured model and
+// authorization. The browser never supplies provider credentials or a model override.
+const modelOptions = z
+  .array(
+    z.object({
+      label: z.string().trim().min(1).max(60),
+      agentId: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,127}$/),
+    }),
+  )
+  .max(12);
+
+function configuredModels() {
+  try {
+    return modelOptions.parse(JSON.parse(process.env.NEXT_PUBLIC_CHAT_MODELS ?? '[]'));
+  } catch {
+    return [];
+  }
+}
+
+const chatModels = configuredModels();
+
+interface AgentChatProps {
+  presentation?: 'demo' | 'assistant' | 'landing';
+  initial?: ChatSnapshot | undefined;
+  onSave?: (snapshot: ChatSnapshot) => void;
+  onReset?: () => void;
+  welcome?: ReactNode;
+}
+
+export interface ChatSnapshot {
+  agentId: string;
+  turns: ChatTurn[];
+  conversationId: string | null;
+}
+
+export function AgentChat({
+  presentation = 'demo',
+  initial,
+  onSave,
+  onReset,
+  welcome,
+}: AgentChatProps = {}) {
   const isAssistant = presentation === 'assistant';
-  const [agentId, setAgentId] = useState('example-agent');
-  const [turns, setTurns] = useState<Turn[]>([]);
-  const [conversationId, setConversationId] = useState<string | null>(null);
+  const [agentId, setAgentId] = useState(initial?.agentId ?? 'example-agent');
+  const [turns, setTurns] = useState<ChatTurn[]>(initial?.turns ?? []);
+  const [conversationId, setConversationId] = useState<string | null>(
+    initial?.conversationId ?? null,
+  );
   const [error, setError] = useState<string | null>(null);
   const [isSending, setIsSending] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
@@ -95,6 +139,7 @@ export function AgentChat({ presentation = 'demo' }: { presentation?: 'demo' | '
   }, []);
 
   function startNewConversation() {
+    onReset?.();
     activeRequest.current?.abort();
     setStreamingText('');
     gate.current.reset();
@@ -105,6 +150,15 @@ export function AgentChat({ presentation = 'demo' }: { presentation?: 'demo' | '
     // it ever arrives, is dropped by the gate.
     setIsSending(false);
   }
+
+  useEffect(() => {
+    const request = activeRequest;
+    const conversation = gate.current;
+    return () => {
+      conversation.reset();
+      request.current?.abort();
+    };
+  }, []);
 
   /** One turn: `body` is either `{ text }` or `{ action }`; `question` is what the log shows. */
   async function sendTurn(body: Record<string, unknown>, question: string): Promise<boolean> {
@@ -142,12 +196,21 @@ export function AgentChat({ presentation = 'demo' }: { presentation?: 'demo' | '
       if (outcome.conversationId) setConversationId(outcome.conversationId);
       if (outcome.kind === 'error') {
         setError(outcome.error);
+        if (turns.length && outcome.conversationId) {
+          onSave?.({ agentId, turns, conversationId: outcome.conversationId });
+        }
         return false;
       }
-      setTurns((prev) => [
-        ...prev,
+      const nextTurns = [
+        ...turns,
         { question, answer: outcome.answer, a2ui: outcome.a2ui, via: outcome.via },
-      ]);
+      ];
+      setTurns(nextTurns);
+      onSave?.({
+        agentId,
+        turns: nextTurns,
+        conversationId: outcome.conversationId ?? conversationId,
+      });
       return true;
     } catch {
       if (gate.current.isCurrent(token)) setError('Could not reach the server. Try again.');
@@ -171,7 +234,9 @@ export function AgentChat({ presentation = 'demo' }: { presentation?: 'demo' | '
     await sendTurn({ action: press }, `Pressed ${label}${selection}`);
   }
 
+  const editingModelLocked = isSending || conversationId !== null || turns.length > 0;
   const isLanding = !isAssistant && turns.length === 0 && !streamingText;
+  const [suggestion, setSuggestion] = useState<{ text: string }>();
   const Frame = isAssistant ? Card : 'section';
 
   return (
@@ -180,7 +245,8 @@ export function AgentChat({ presentation = 'demo' }: { presentation?: 'demo' | '
         className={`flex min-h-0 flex-1 flex-col gap-4 ${isAssistant ? '' : 'mx-auto w-full max-w-3xl py-4'} ${isLanding ? 'justify-center-safe overflow-y-auto' : ''}`}
       >
         {isLanding ? (
-          <div className="mb-2 text-center">
+          <div className="mb-2 flex flex-col gap-2">
+            {welcome}
             <Heading level={2}>What can I help you with?</Heading>
           </div>
         ) : (
@@ -261,12 +327,55 @@ export function AgentChat({ presentation = 'demo' }: { presentation?: 'demo' | '
           </div>
         </div>
 
+        {presentation === 'landing' && chatModels.length > 0 && (
+          <label className="flex items-center gap-2 self-start text-sm">
+            Model
+            <select
+              value={agentId}
+              disabled={editingModelLocked}
+              onChange={(event) => setAgentId(event.target.value)}
+              className="rounded border border-border bg-surface p-1"
+            >
+              {!chatModels.some((model) => model.agentId === 'example-agent') && (
+                <option value="example-agent">Project default</option>
+              )}
+              {!chatModels.some((model) => model.agentId === agentId) &&
+                agentId !== 'example-agent' && <option value={agentId}>Selected agent</option>}
+              {chatModels.map((model) => (
+                <option key={model.agentId} value={model.agentId}>
+                  {model.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <RichTextComposer
           placeholder={isAssistant ? 'Ask your assistant…' : 'Type a message for the agent...'}
           isSending={isSending}
           elapsedSeconds={elapsedSeconds}
           onSend={sendMessage}
+          suggestion={suggestion}
+          extraInputs={presentation === 'landing'}
         />
+        {presentation === 'landing' && isLanding && (
+          <section aria-label="Suggested prompts" className="grid gap-2 sm:grid-cols-3">
+            {[
+              ['Make a plan', 'Help me break a goal into a practical plan.'],
+              ['Explore an idea', 'Help me explore an idea and spot what I might be missing.'],
+              ['Improve a draft', 'Help me revise a draft for clarity.'],
+            ].map(([label, prompt]) => (
+              <button
+                key={label}
+                type="button"
+                disabled={isSending}
+                onClick={() => setSuggestion({ text: prompt! })}
+                className="rounded-lg border border-border bg-surface p-3 text-left text-sm hover:bg-background disabled:opacity-50"
+              >
+                {label}
+              </button>
+            ))}
+          </section>
+        )}
 
         {error && (
           <div role="alert" className="rounded-lg border border-border bg-surface p-3">
@@ -281,8 +390,12 @@ export function AgentChat({ presentation = 'demo' }: { presentation?: 'demo' | '
                 label="Agent"
                 value={agentId}
                 onChange={setAgentId}
+                isDisabled={presentation === 'landing' && editingModelLocked}
                 placeholder="example-agent"
               />
+              {presentation === 'landing' && (conversationId || turns.length > 0) && (
+                <Text type="supporting">Start a new chat to select a different agent.</Text>
+              )}
             </div>
           </details>
         )}
