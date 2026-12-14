@@ -36,6 +36,15 @@ const manifestPath = fileURLToPath(new URL('../../../agentbase.import.json', imp
 const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as { requiredEnv?: string[] };
 
 describe('agentbase.import.json requiredEnv', () => {
+  it('ships an explicit Imported profile of AgentBase Agent Manifest v1', () => {
+    expect(manifest).toMatchObject({
+      manifestVersion: 1,
+      kind: 'imported',
+      dockerfile: 'apps/agents/Dockerfile',
+      authEnv: 'AGENT_API_TOKEN',
+    });
+  });
+
   it('is present and lists at least DATABASE_URL', () => {
     expect(Array.isArray(manifest.requiredEnv)).toBe(true);
     expect(manifest.requiredEnv).toContain('DATABASE_URL');

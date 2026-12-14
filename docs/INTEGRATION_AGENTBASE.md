@@ -446,6 +446,8 @@ The live Precast `example-agent` card (abridged):
 
 ## 5b. The import contract (`agentbase.import.json`)
 
+Precast declares the Imported profile of the v1 [AgentBase Agent Manifest](https://agentbase-docs-dev.917v.dev/developers/agent-manifest) in `agentbase.import.json`. Validate it with `agentbase.validate_agent_manifest` using personal sign-in to AgentBase Core MCP. Then verify the build, readiness, discovery, and an authenticated A2A invocation in the target environment.
+
 Path A (§4A) reads a manifest at the **repo root**. Precast ships one:
 
 ```jsonc

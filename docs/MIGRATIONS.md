@@ -104,6 +104,14 @@ says so** — silence means the entry is incomplete, not that there's nothing to
 
 ## 4. Releases
 
+## v0.15.2 — AgentBase Agent Manifest v1 (2026-12-14)
+
+**Project files.** To opt an existing `agentbase.import.json` into v1 validation, add
+`"manifestVersion": 1`, `"kind": "imported"`, and the `$schema` URL from the template.
+Keep your existing `dockerfile`, `port`, `authEnv`, Variables names, and crew settings.
+The versioned contract requires explicit build, port, and bearer settings. Older
+AgentBase installations continue reading the existing import fields.
+
 ## v0.15.1 — Hosted app controls in Claude Code (2026-12-14)
 
 **Automatic.** Run `pnpm precast:update --apply --ref=v0.15.1` to add build

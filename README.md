@@ -230,6 +230,8 @@ Precast v0.15.1 adds build cancellation, unpublish, and custom domain removal to
 
 ### 5. Update it
 
+The template declares the Imported profile of the [AgentBase Agent Manifest](https://agentbase-docs-dev.917v.dev/developers/agent-manifest) in `agentbase.import.json`.
+
 In Raya, the Scaffold Builder can create the same private record workspace from a confirmed conversational brief or a PDF PRD. A requested total follows the displayed records after filtering.
 
 Precast v0.14.0 includes the hosted lifecycle commands above.
