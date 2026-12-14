@@ -16,9 +16,9 @@ export function HomeChat() {
 
   return (
     <>
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border py-3">
+      <header className="flex flex-wrap items-center justify-between gap-2 px-2 pb-3 sm:px-3">
         <Heading level={1}>Precast</Heading>
-        {data && <AccountBar email={data.user.email} />}
+        {data && <AccountBar email={data.user.email} compact />}
       </header>
       {isPending ? (
         <div className="flex flex-1 items-center justify-center" role="status">

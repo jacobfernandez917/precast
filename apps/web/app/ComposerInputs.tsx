@@ -69,7 +69,7 @@ export function ComposerInputs({
   }
 
   return (
-    <>
+    <div className="min-w-0">
       <div className="flex flex-wrap gap-1">
         <input
           ref={fileInput}
@@ -101,6 +101,7 @@ export function ComposerInputs({
         />
         <Button
           label="Attach text"
+          variant="ghost"
           size="sm"
           type="button"
           isDisabled={disabled}
@@ -109,6 +110,7 @@ export function ComposerInputs({
         {speechAvailable && (
           <Button
             label={listening ? 'Stop dictation' : 'Dictate'}
+            variant="ghost"
             size="sm"
             type="button"
             isDisabled={disabled && !listening}
@@ -122,6 +124,6 @@ export function ComposerInputs({
           {error}
         </p>
       )}
-    </>
+    </div>
   );
 }

@@ -55,9 +55,8 @@ test.describe('rich chat baseline', () => {
 
     await editor.fill('Important');
     await editor.selectText();
-    const bold = page.getByRole('button', { name: 'Bold', exact: true });
-    await bold.click();
-    await expect(bold).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('toolbar', { name: 'Message formatting' })).toHaveCount(0);
+    await editor.press('ControlOrMeta+b');
     await expect(page.locator('.precast-composer strong')).toHaveText('Important');
 
     await send.click();

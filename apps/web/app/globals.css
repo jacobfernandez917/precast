@@ -74,6 +74,11 @@
     outline: none;
   }
 
+  :where(.assistant-composer .ProseMirror) {
+    min-height: 4.25rem;
+    padding: 1rem 1.125rem 0.5rem;
+  }
+
   :where(.precast-composer .ProseMirror p) {
     margin: 0;
   }

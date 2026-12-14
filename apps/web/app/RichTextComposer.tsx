@@ -147,39 +147,51 @@ export function RichTextComposer({
 
   return (
     <form onSubmit={submitForm} aria-label="Message composer" className="flex flex-col gap-2">
-      <div className="precast-composer min-w-0 overflow-hidden rounded-xl border border-border bg-surface">
+      <div
+        className={
+          extraInputs
+            ? 'precast-composer assistant-composer min-w-0 rounded-2xl border border-border bg-surface shadow-sm focus-within:border-[var(--color-border-emphasized)]'
+            : 'precast-composer min-w-0 overflow-hidden rounded-xl border border-border bg-surface'
+        }
+      >
         <EditorContent editor={editor} />
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border p-2">
-          <div role="toolbar" aria-label="Message formatting" className="flex flex-wrap gap-1">
-            <ToggleButton
-              label="Bold"
-              size="sm"
-              isPressed={editorState.isBold}
-              isDisabled={!editor || isSending}
-              onPressedChange={() => editor?.chain().focus().toggleBold().run()}
-            />
-            <ToggleButton
-              label="Italic"
-              size="sm"
-              isPressed={editorState.isItalic}
-              isDisabled={!editor || isSending}
-              onPressedChange={() => editor?.chain().focus().toggleItalic().run()}
-            />
-            <ToggleButton
-              label="Bulleted list"
-              size="sm"
-              isPressed={editorState.isBulletList}
-              isDisabled={!editor || isSending}
-              onPressedChange={() => editor?.chain().focus().toggleBulletList().run()}
-            />
-            <ToggleButton
-              label="Numbered list"
-              size="sm"
-              isPressed={editorState.isOrderedList}
-              isDisabled={!editor || isSending}
-              onPressedChange={() => editor?.chain().focus().toggleOrderedList().run()}
-            />
-          </div>
+        <div
+          className={`flex flex-wrap items-start justify-between gap-2 p-2 ${extraInputs ? 'px-3 pb-3' : 'border-t border-border'}`}
+        >
+          {extraInputs ? (
+            <ComposerInputs disabled={!editor || isSending} onInsert={insertText} />
+          ) : (
+            <div role="toolbar" aria-label="Message formatting" className="flex flex-wrap gap-1">
+              <ToggleButton
+                label="Bold"
+                size="sm"
+                isPressed={editorState.isBold}
+                isDisabled={!editor || isSending}
+                onPressedChange={() => editor?.chain().focus().toggleBold().run()}
+              />
+              <ToggleButton
+                label="Italic"
+                size="sm"
+                isPressed={editorState.isItalic}
+                isDisabled={!editor || isSending}
+                onPressedChange={() => editor?.chain().focus().toggleItalic().run()}
+              />
+              <ToggleButton
+                label="Bulleted list"
+                size="sm"
+                isPressed={editorState.isBulletList}
+                isDisabled={!editor || isSending}
+                onPressedChange={() => editor?.chain().focus().toggleBulletList().run()}
+              />
+              <ToggleButton
+                label="Numbered list"
+                size="sm"
+                isPressed={editorState.isOrderedList}
+                isDisabled={!editor || isSending}
+                onPressedChange={() => editor?.chain().focus().toggleOrderedList().run()}
+              />
+            </div>
+          )}
           <Button
             label={isSending ? `Working…${elapsedSeconds ? ` ${elapsedSeconds}s` : ''}` : 'Send'}
             type="submit"
@@ -188,13 +200,8 @@ export function RichTextComposer({
             isDisabled={editorState.isEmpty}
           />
         </div>
-        {extraInputs && (
-          <div className="border-t border-border px-2 py-1">
-            <ComposerInputs disabled={!editor || isSending} onInsert={insertText} />
-          </div>
-        )}
       </div>
-      <Text type="supporting">Enter to send · Shift+Enter for a new line</Text>
+      {!extraInputs && <Text type="supporting">Enter to send · Shift+Enter for a new line</Text>}
     </form>
   );
 }

@@ -234,20 +234,36 @@ export function AgentChat({
     await sendTurn({ action: press }, `Pressed ${label}${selection}`);
   }
 
+  const useLandingLayout = presentation === 'landing';
   const editingModelLocked = isSending || conversationId !== null || turns.length > 0;
   const isLanding = !isAssistant && turns.length === 0 && !streamingText;
   const [suggestion, setSuggestion] = useState<{ text: string }>();
   const Frame = isAssistant ? Card : 'section';
 
   return (
-    <Frame className="flex min-h-0 flex-1 flex-col">
+    <Frame className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div
-        className={`flex min-h-0 flex-1 flex-col gap-4 ${isAssistant ? '' : 'mx-auto w-full max-w-3xl py-4'} ${isLanding ? 'justify-center-safe overflow-y-auto' : ''}`}
+        className={`flex min-h-0 flex-1 flex-col gap-4 ${isAssistant ? '' : useLandingLayout ? 'mx-auto w-full max-w-[48rem] px-4 py-5 sm:px-7 sm:py-7' : 'mx-auto w-full max-w-3xl py-4'} ${isLanding ? 'justify-center-safe overflow-y-auto' : ''}`}
       >
         {isLanding ? (
-          <div className="mb-2 flex flex-col gap-2">
+          <div
+            className={
+              useLandingLayout
+                ? 'mb-2 flex flex-col items-center gap-2 text-center'
+                : 'mb-2 flex flex-col gap-2'
+            }
+          >
             {welcome}
-            <Heading level={2}>What can I help you with?</Heading>
+            <Heading
+              level={2}
+              className={
+                useLandingLayout
+                  ? 'text-[clamp(1.8rem,4vw,3.2rem)] leading-[1.08] tracking-tight'
+                  : undefined
+              }
+            >
+              What can I help you with?
+            </Heading>
           </div>
         ) : (
           <div className="flex items-center justify-between gap-4">
@@ -358,7 +374,7 @@ export function AgentChat({
           extraInputs={presentation === 'landing'}
         />
         {presentation === 'landing' && isLanding && (
-          <section aria-label="Suggested prompts" className="grid gap-2 sm:grid-cols-3">
+          <section aria-label="Suggested prompts" className="flex flex-wrap justify-center gap-2">
             {[
               ['Make a plan', 'Help me break a goal into a practical plan.'],
               ['Explore an idea', 'Help me explore an idea and spot what I might be missing.'],
@@ -369,7 +385,7 @@ export function AgentChat({
                 type="button"
                 disabled={isSending}
                 onClick={() => setSuggestion({ text: prompt! })}
-                className="rounded-lg border border-border bg-surface p-3 text-left text-sm hover:bg-background disabled:opacity-50"
+                className="rounded-full border border-border bg-surface px-4 py-2 text-sm hover:bg-background disabled:opacity-50"
               >
                 {label}
               </button>
@@ -383,7 +399,11 @@ export function AgentChat({
           </div>
         )}
         {!isAssistant && (
-          <details className="max-w-xs">
+          <details
+            className={
+              useLandingLayout && isLanding ? 'mx-auto w-full max-w-xs text-center' : 'max-w-xs'
+            }
+          >
             <summary className="cursor-pointer text-sm text-secondary">Agent settings</summary>
             <div className="pt-2">
               <TextInput

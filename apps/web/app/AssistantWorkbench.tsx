@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Button } from '@astryxdesign/core/Button';
 import { Heading } from '@astryxdesign/core/Heading';
 
@@ -81,7 +81,13 @@ function ResourceView({ resource }: { resource: Resource }) {
   );
 }
 
-export function AssistantWorkbench() {
+export function AssistantWorkbench({
+  navigation,
+  children,
+}: {
+  navigation: ReactNode;
+  children: ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   const [tabs, setTabs] = useState<WorkTab[]>([]);
   const [selected, setSelected] = useState<number>();
@@ -148,133 +154,142 @@ export function AssistantWorkbench() {
 
   return (
     <>
-      <button
-        ref={openButton}
-        type="button"
-        className="rounded-lg border border-border bg-surface px-3 py-2 text-sm"
-        aria-expanded={open}
-        aria-controls="assistant-work-area"
-        onClick={() => (tabs.length ? setOpen(!open) : addTab())}
-      >
-        {open ? 'Hide work area' : 'Open work area'}
-      </button>
-      <aside
-        id="assistant-work-area"
-        aria-label="Work area"
-        hidden={!open}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') {
-            setOpen(false);
-            openButton.current?.focus();
-          }
-        }}
-        className="absolute right-4 top-28 z-20 w-[min(26rem,calc(100vw-2rem))] max-h-[calc(100dvh-8rem)] overflow-auto rounded-xl border border-border bg-surface p-4 shadow-xl sm:right-8"
-      >
-        <div className="flex flex-wrap justify-between gap-2">
-          <Heading level={2}>Work area</Heading>
-          <Button label="New tab" onClick={() => addTab()} />
-        </div>
-        <div
-          ref={tabsRef}
-          role="tablist"
-          aria-label="Work tabs"
-          className="my-3 flex flex-wrap gap-2"
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2 sm:px-4">
+        {navigation}
+        <button
+          ref={openButton}
+          type="button"
+          className="rounded-lg border border-border bg-surface px-3 py-2 text-sm"
+          aria-expanded={open}
+          aria-controls="assistant-work-area"
+          onClick={() => (tabs.length ? setOpen(!open) : addTab())}
         >
-          {tabs.map(({ id, content }, index) => (
-            <button
-              key={id}
-              type="button"
-              id={`work-tab-${id}`}
-              role="tab"
-              tabIndex={selected === id ? 0 : -1}
-              aria-selected={selected === id}
-              aria-controls={`work-panel-${id}`}
-              className="max-w-full truncate rounded border border-border px-2 py-1 text-sm aria-selected:bg-background aria-selected:font-semibold"
-              onClick={() => selectTab(id)}
-              onKeyDown={(event) => {
-                if (event.key === 'Delete') {
-                  event.preventDefault();
-                  closeTab(id);
-                }
-                const offset = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
-                if (offset) {
-                  event.preventDefault();
-                  selectTab(tabs[(index + offset + tabs.length) % tabs.length]!.id);
-                }
-              }}
-            >
-              {content
-                ? 'resource' in content
-                  ? resources[content.resource].title
-                  : new URL(content.url).hostname
-                : 'Untitled'}
-            </button>
-          ))}
-        </div>
-        {tab && <Button label="Close tab" onClick={() => closeTab(tab.id)} />}
-        {tabs.map(({ id, content }) => (
-          <div
-            key={id}
-            id={`work-panel-${id}`}
-            role="tabpanel"
-            aria-labelledby={`work-tab-${id}`}
-            hidden={selected !== id}
-            className="mt-4"
-          >
-            {content ? (
-              'resource' in content ? (
-                <ResourceView resource={content.resource} />
-              ) : (
-                <a
-                  className="break-all underline"
-                  href={content.url}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Open {content.url} in a browser tab
-                </a>
-              )
-            ) : (
-              <>
-                <form className="grid gap-2" onSubmit={(event) => openAddress(event, id)}>
-                  <label className="grid gap-1 text-sm">
-                    Address
-                    <input
-                      name="address"
-                      className="rounded border border-border bg-background p-2"
-                      placeholder="HTTPS URL or workspace-guide"
-                      required
-                    />
-                  </label>
-                  <Button label="Open address" type="submit" />
-                  {invalidAddress && (
-                    <p role="alert" className="text-sm">
-                      Enter an HTTPS URL or a resource name.
-                    </p>
-                  )}
-                </form>
-                <div className="mt-4 grid gap-2">
-                  <Heading level={3}>Tools</Heading>
-                  <Button
-                    label="Budget estimate"
-                    onClick={() => addTab({ resource: 'budget-estimate' })}
-                  />
-                  <Heading level={3}>Suggested resources</Heading>
-                  {resourceKeys
-                    .filter((resource) => resource !== 'budget-estimate')
-                    .map((resource) => (
-                      <Button
-                        key={resource}
-                        label={resources[resource].title}
-                        onClick={() => addTab({ resource })}
-                      />
-                    ))}
-                </div>
-              </>
-            )}
+          {open ? 'Hide work area' : 'Open work area'}
+        </button>
+      </div>
+      <div className="relative flex min-h-0 flex-1">
+        <div className={open ? 'hidden lg:contents' : 'contents'}>{children}</div>
+        <aside
+          id="assistant-work-area"
+          aria-label="Work area"
+          hidden={!open}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              setOpen(false);
+              openButton.current?.focus();
+            }
+          }}
+          className="absolute inset-0 z-20 overflow-auto bg-surface p-4 lg:relative lg:w-[22rem] lg:shrink-0 lg:border-l lg:border-border lg:p-5"
+        >
+          <div className="flex flex-wrap justify-between gap-2">
+            <Heading level={2}>Work area</Heading>
+            <Button label="New tab" onClick={() => addTab()} />
           </div>
-        ))}
-      </aside>
+          <div
+            ref={tabsRef}
+            role="tablist"
+            aria-label="Work tabs"
+            className="my-3 flex flex-wrap gap-2"
+          >
+            {tabs.map(({ id, content }, index) => (
+              <button
+                key={id}
+                type="button"
+                id={`work-tab-${id}`}
+                role="tab"
+                tabIndex={selected === id ? 0 : -1}
+                aria-selected={selected === id}
+                aria-controls={`work-panel-${id}`}
+                className="max-w-full truncate rounded border border-border px-2 py-1 text-sm aria-selected:bg-background aria-selected:font-semibold"
+                onClick={() => selectTab(id)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Delete') {
+                    event.preventDefault();
+                    closeTab(id);
+                  }
+                  const offset =
+                    event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+                  if (offset) {
+                    event.preventDefault();
+                    selectTab(tabs[(index + offset + tabs.length) % tabs.length]!.id);
+                  }
+                }}
+              >
+                {content
+                  ? 'resource' in content
+                    ? resources[content.resource].title
+                    : new URL(content.url).hostname
+                  : 'Untitled'}
+              </button>
+            ))}
+          </div>
+          {tab && (
+            <Button label="Close tab" size="sm" variant="ghost" onClick={() => closeTab(tab.id)} />
+          )}
+          {tabs.map(({ id, content }) => (
+            <div
+              key={id}
+              id={`work-panel-${id}`}
+              role="tabpanel"
+              aria-labelledby={`work-tab-${id}`}
+              hidden={selected !== id}
+              className="mt-4"
+            >
+              {content ? (
+                'resource' in content ? (
+                  <ResourceView resource={content.resource} />
+                ) : (
+                  <a
+                    className="break-all underline"
+                    href={content.url}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Open {content.url} in a browser tab
+                  </a>
+                )
+              ) : (
+                <>
+                  <form className="grid gap-2" onSubmit={(event) => openAddress(event, id)}>
+                    <label className="grid gap-1 text-sm">
+                      Address
+                      <input
+                        name="address"
+                        className="rounded border border-border bg-background p-2"
+                        placeholder="HTTPS URL or workspace-guide"
+                        required
+                      />
+                    </label>
+                    <Button label="Open address" type="submit" />
+                    {invalidAddress && (
+                      <p role="alert" className="text-sm">
+                        Enter an HTTPS URL or a resource name.
+                      </p>
+                    )}
+                  </form>
+                  <div className="mt-4 grid gap-2">
+                    <Heading level={3}>Tools</Heading>
+                    <Button
+                      label="Budget estimate"
+                      onClick={() => addTab({ resource: 'budget-estimate' })}
+                    />
+                    <Heading level={3}>Suggested resources</Heading>
+                    {resourceKeys
+                      .filter((resource) => resource !== 'budget-estimate')
+                      .map((resource) => (
+                        <Button
+                          key={resource}
+                          label={resources[resource].title}
+                          onClick={() => addTab({ resource })}
+                        />
+                      ))}
+                  </div>
+                </>
+              )}
+            </div>
+          ))}
+        </aside>
+      </div>
     </>
   );
 }

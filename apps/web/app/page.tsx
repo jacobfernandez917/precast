@@ -16,7 +16,7 @@ export default function Home() {
       </main>
     );
   return (
-    <main className="mx-auto flex h-dvh min-h-0 max-w-5xl flex-col px-4 sm:px-8">
+    <main className="mx-auto flex h-dvh min-h-0 w-full max-w-[100rem] flex-col px-3 py-3 sm:px-5 sm:py-4">
       <HomeChat />
     </main>
   );

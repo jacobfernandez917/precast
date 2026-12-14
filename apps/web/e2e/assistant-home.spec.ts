@@ -116,3 +116,20 @@ test('adds text attachments and browser dictation to the draft before sending', 
   await expect(page.getByText('Choose a text or Markdown file up to 16 KB.')).toBeVisible();
   await expect(editor).not.toContainText('Not plain text.');
 });
+
+test('docks the work area alongside the composer on desktop', async ({ page }) => {
+  await signedIn(page);
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto('/');
+  const composer = page.getByRole('form', { name: 'Message composer' });
+  await expect(composer).toBeVisible();
+  const closed = await composer.boundingBox();
+  await page.getByRole('button', { name: 'Open work area' }).click();
+  const work = page.getByRole('complementary', { name: 'Work area' });
+  await expect(work).toBeVisible();
+  await expect(composer).toBeVisible();
+  const opened = await composer.boundingBox();
+  const panel = await work.boundingBox();
+  expect(opened!.x + opened!.width).toBeLessThan(panel!.x);
+  expect(opened!.x).toBeLessThan(closed!.x);
+});
