@@ -1032,3 +1032,24 @@ The browser tool runs under this agent's managed service identity and a verified
 To host multiple product assistants from the existing Precast repository, select `PRECAST_AGENT_MODE=project` in separate AgentBase environments and set the operator-owned `PRECAST_PRODUCT_BLUEPRINT_JSON` to a valid blueprint. Omit it to use the compiled product definition. This setting does not configure the web UI and cannot override scaffold-builder mode. When using the template directly, explicitly configure and approve the product agent's Computer scope in AgentBase; no builder grant applies to it.
 
 Hosted product agents using Postgres with a private certificate authority can set `DATABASE_CA_PEM` in their AgentBase environment and use `sslmode=verify-full`. The certificate stays server-side; verification remains enabled. Agent memory removes the URL mode before passing explicit TLS options so node-postgres cannot discard the supplied trust material.
+
+## Deployed agent compatibility
+
+Changes to the AgentBase manifest, invocation headers, runtime variables, model
+adapters, authentication, or billing can affect projects already deployed.
+A template or skill update reaches new projects. Existing projects need their own
+upgrade and agent deployments need to pick up the upgraded revision.
+
+1. Identify affected project and deployment revisions, including any deployments
+   pinned to a tag or commit. Record which agents each deployment serves.
+2. Document the minimum compatible versions and the steps to update existing
+   projects. Verify that the migration preserves agent IDs, Variables, integrations,
+   permissions, and the expected payer.
+3. Push the upgraded project and redeploy the existing import from the verified
+   commit. When deploy on push is enabled, confirm that it activated that commit.
+   Coordinate external deployments with their owners. Stage the rollout by
+   environment and record a compatible rollback or forward recovery path.
+4. Invoke the live agent through the same AgentBase caller path that depends on
+   the change. Confirm the deployed revision, response, and changed behavior.
+   For a model billing change, confirm payer attribution on the resulting usage.
+   Track any affected deployment that still needs migration or verification.

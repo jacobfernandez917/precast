@@ -307,6 +307,12 @@ This project was scaffolded from the **Precast** boilerplate, which keeps improv
 
 ---
 
+### 4.11 Compatibility rollout for deployed agents
+
+Follow the [deployed agent compatibility contract](docs/INTEGRATION_AGENTBASE.md#deployed-agent-compatibility)
+when changing behavior a deployed agent depends on. Apply the update to affected
+projects and deployments through the rollout, including those created from older templates.
+
 ## 5. Quick Pointers
 
 - **Where to start a new piece of work:** [docs/PROGRESS.md Task Tracker](docs/PROGRESS.md).
