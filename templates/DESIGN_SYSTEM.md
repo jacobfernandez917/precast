@@ -90,6 +90,11 @@ Astryx ships purpose-built **Chat** components — prefer them for the chat surf
 
 ## 7. Implementation notes (Next.js)
 
+- **Layout reference** — check the [Astryx template gallery](https://astryx.atmeta.com/templates)
+  or inspect a candidate with `pnpm --dir apps/web exec astryx template <id> --skeleton`.
+  Record the selected template ID or link and what you changed for this product. If a custom
+  layout fits better, record why.
+
 - **Style via Astryx + Tailwind** (per project rules): compose Astryx components
   and use Tailwind utilities (`flex`, `gap-4`, `p-4`, token-backed `bg-surface`,
   `text-primary`) for layout. The Tailwind bridge is

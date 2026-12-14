@@ -37,7 +37,7 @@ Define the project name, mission, users and acceptance criteria before implement
 
 - [ ] Define the product brief and acceptance criteria.
 - [ ] Configure the approved model and Postgres connections.
-- [ ] Build and verify the first usable slice.
+- [ ] Review Astryx templates for the first web layout, then build and verify the first usable slice.
 - [x] Add a read-only pre-clone setup binding check and typed access blocker.
 - [x] Verify focused preflight/recovery suites, typecheck and lint with locked dependencies.
 - [x] Preserve failed attempts with typed recovery instead of unproven rollback.

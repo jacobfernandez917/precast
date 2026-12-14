@@ -12,6 +12,8 @@
 
 ## 1. Current state (overwrite on each handoff)
 
+New web layouts start with an Astryx template review and use the selected APC theme.
+
 T-342 routes a confirmed conversational product brief through the existing guarded PRD materializer. PDF builds retain the original attachment source. An explicitly chosen numeric total follows the filtered records.
 
 Precast v0.14.0 packages the scaffold's T-536 hosted lifecycle commands.
@@ -86,7 +88,7 @@ Use this document for the derived project's own continuity. Maintainer session n
 
 ## 2. Next task (overwrite on each handoff)
 
-Define the project's mission, users, data and acceptance criteria in its feed-forward docs. Configure the approved model and Postgres connection, then run the relevant checks described in `TEST_CASES.md` and `SCRIPTS.md`. Adapt the neutral chat to the product without replacing its safe Markdown boundary or sending Tiptap HTML through A2A. If an embedded Raya preview is required, use the operator-issued setup credential that names its exact HTTPS origin; never add a wildcard or copy an approval between projects.
+Define the project's mission, users, data and acceptance criteria in its feed-forward docs. Check Astryx templates before choosing the first web layout. Configure the approved model and Postgres connection, then run the relevant checks described in `TEST_CASES.md` and `SCRIPTS.md`. Adapt the neutral chat to the product without replacing its safe Markdown boundary or sending Tiptap HTML through A2A. If an embedded Raya preview is required, use the operator-issued setup credential that names its exact HTTPS origin; never add a wildcard or copy an approval between projects.
 
 Obtain the canonical public AgentBase/Raya policy source and verify the exact preflight command;
 if disallowed, integrate only a platform-supplied fixed helper or metadata check. Keep all failed
@@ -127,6 +129,9 @@ Return format:
 ```
 
 ## 4. File map for takeover (always-current)
+
+Web layout guidance lives in `CLAUDE.md`. Record the template reference or custom-layout
+rationale in the project's `docs/DESIGN_SYSTEM.md`, using `templates/DESIGN_SYSTEM.md` as a starting point.
 
 Pre-clone access: `lib/project-setup-preflight.ts` owns the fixed descriptor program and typed
 blocker; `tools/scaffold-project.ts` executes it before the first project write.
