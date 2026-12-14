@@ -7,13 +7,11 @@ import { SCAFFOLD_BUILDER_AGENT_ID, scaffoldProjectTool } from '../tools/scaffol
 import { withChannelGuidance } from '../lib/channel';
 
 /**
- * T-509: building runs on the person's Raya Computer from a Raya conversation, and Slack passes no
- * attachments, so in Slack the builder settles the choices and says where to build.
+ * Slack collects choices. The linked member approves the saved request before the Computer runs.
  */
 export const SCAFFOLD_IN_SLACK =
-  'In Slack you cannot build a project or read a PRD: building runs on the person\u2019s Raya Computer from a Raya conversation, where they approve that access, and Slack does not pass attachments. ' +
-  'You can still settle the setup choices with prepare-precast-project. When they ask to build, or mention a PRD, say this once in plain words and tell them to ask the Scaffold Builder in Raya with the same choices. ' +
-  'Do not call scaffold-precast-project or read-precast-prd here, and never say a PRD is missing when they did not mention one.';
+  'Use prepare-precast-project to collect choices in this Slack thread. When the user explicitly asked to build and preparation is ready, end your reply with exactly one fenced agentbase-slack-scaffold block. Put only the exact execution JSON returned by the preparation tool inside that block. AgentBase saves the choices and posts an approval link. ' +
+  'Never output the block on an advice-only, paused, or cancelled request. Never put credentials in choices. Slack does not pass PDF attachments. Do not call scaffold-precast-project or read-precast-prd in Slack. Never claim a build started before approval.';
 
 export function createScaffoldBuilderAgent() {
   return new Agent({

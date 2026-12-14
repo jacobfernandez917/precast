@@ -1,5 +1,9 @@
 # INTEGRATION_AGENTBASE.md — How Precast fits with AgentBase
 
+## Build from Slack
+
+Ask the Scaffold Builder to create a project in Slack and answer its setup questions in the same thread. When preparation is complete, review the saved choices and Computer access in the approval link. AgentBase queues the approved build and updates the original Slack thread with the outcome. The imported Builder must have a Computer access proposal and be available in your 917 Versa workspace. PDF requirements can still be supplied in a Versa conversation.
+
 ## PRD attachments through Raya
 
 Enable `PRECAST_PRD_BUILD_ENABLED=1` on the existing scaffold-builder deployment, alongside the service/preview gates. Attach a readable PDF and ask to build it. The builder reads the actual extracted source (no model paraphrase), retains its hash and conversation-scoped draft across replies, and uses explicit PRD preferences without asking them again. Partial or unreadable extraction blocks building. Only missing product/setup questions are asked, one at a time.

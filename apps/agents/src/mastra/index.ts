@@ -6,6 +6,7 @@ import { getMastraStore } from './lib/storage';
 import { agentAuthMiddleware, assertAgentApiAuthConfigured } from './middleware/auth';
 import { a2uiMiddleware } from './middleware/a2ui';
 import { handoffMiddleware } from './middleware/handoff';
+import { slackScaffoldMiddleware } from './middleware/slack-scaffold';
 import { telemetryMiddleware } from './middleware/telemetry';
 import { crew, crewAgents } from './crew';
 import { isAgentBaseLlmConfigured } from './lib/agentbase-model';
@@ -94,6 +95,12 @@ export const mastra = new Mastra({
     // AGENT_API_TOKEN is unset), then A2UI cards, then Raya handoffs. Order matters: auth
     // opens the per-request store that `show_card` and `hand_off` write to and the A2UI and
     // handoff middleware read.
-    middleware: [telemetryMiddleware, agentAuthMiddleware, a2uiMiddleware, handoffMiddleware],
+    middleware: [
+      telemetryMiddleware,
+      agentAuthMiddleware,
+      slackScaffoldMiddleware,
+      a2uiMiddleware,
+      handoffMiddleware,
+    ],
   },
 });
