@@ -20,8 +20,8 @@
   "dependencies": {
     "@a2ui/react": "0.14.0",
     "@a2ui/web_core": "0.14.0",
-    "@astryxdesign/core": "^0.7.4",
-    "@astryxdesign/theme-neutral": "^0.7.4",
+    "@astryxdesign/core": "^0.7.24",
+    "@astryxdesign/theme-neutral": "^0.7.24",
     "@precast/a2ui": "workspace:*",
     "@precast/shared": "workspace:*",
     "@tiptap/extension-placeholder": "^3.34.0",
@@ -38,7 +38,7 @@
     "zod": "^3.24.0"
   },
   "devDependencies": {
-    "@astryxdesign/cli": "^0.7.4",
+    "@astryxdesign/cli": "^0.7.24",
     "@playwright/test": "^1.0.0",
     "@stryker-mutator/core": "^10.1.1",
     "@stryker-mutator/vitest-runner": "^10.1.1",

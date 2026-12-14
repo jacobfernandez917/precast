@@ -153,9 +153,9 @@ lives in `src/mastra/` (`index.ts` instance, `agents/`, `tools/`). ESM, no decor
 | ------------------------------------------------------ | ---------- | ------------------------------------------------------------------------------------------------------------------- |
 | next                                                   | ^16        | Next.js framework (App Router)                                                                                      |
 | react / react-dom                                      | ^19        | UI runtime                                                                                                          |
-| @astryxdesign/core                                     | ^0.7.4     | Astryx design system components + tokens                                                                            |
-| @astryxdesign/theme-neutral                            | ^0.7.4     | Astryx theme (CSS custom properties + theme object)                                                                 |
-| @astryxdesign/cli                                      | ^0.7.4     | Astryx CLI (`astryx component`, docs, templates)                                                                    |
+| @astryxdesign/core                                     | ^0.7.24    | Astryx design system components + tokens                                                                            |
+| @astryxdesign/theme-neutral                            | ^0.7.24    | Astryx theme (CSS custom properties + theme object)                                                                 |
+| @astryxdesign/cli                                      | ^0.7.24    | Astryx CLI (`astryx component`, docs, templates)                                                                    |
 | @a2ui/react                                            | 0.14.0     | A2UI v0.9 surface renderer; `app/a2ui/catalog.tsx` implements `raya.blocks.v1` on Astryx. Pinned exact: 0.x preview |
 | @a2ui/web_core                                         | 0.14.0     | A2UI message processor, catalog model and validation (peer of `@a2ui/react`)                                        |
 | @precast/a2ui                                          | workspace  | Catalog id, client capabilities, reply and press readers                                                            |
