@@ -4,6 +4,7 @@ import { scaffoldProjectInput } from './scaffold-project';
 import { bindPrdDraft, draftProject, loadPrdDraft, pendingPrdDraft } from '../lib/prd-drafts';
 import { readPrd } from './read-prd';
 import { resolveDatabaseSetupMode } from '../lib/database-setup-mode';
+import { setPendingSlackScaffold } from '../lib/request-context';
 
 export const scaffoldPreferences = z.object({
   projectName: z.string().optional(),
@@ -14,6 +15,7 @@ export const scaffoldPreferences = z.object({
   prdId: z.string().uuid().optional(),
   brief: scaffoldProjectInput.shape.brief,
   preview: scaffoldProjectInput.shape.preview.removeDefault().optional(),
+  requestSlackApproval: z.boolean().optional(),
 });
 
 const preparationResult = z.discriminatedUnion('state', [
@@ -165,5 +167,11 @@ export const prepareScaffoldTool = createTool({
     'Before scaffolding, supply only the preferences the user has given for this project. Returns one next question in bootstrap order, or the ready execution request. No side effects. Set useDefaults only if the user explicitly asks to use defaults.',
   inputSchema: scaffoldPreferences,
   outputSchema: preparationResult,
-  execute: async (input) => prepareScaffoldWithPrd(input),
+  execute: async (input) => {
+    const prepared = await prepareScaffoldWithPrd(input);
+    if (input.requestSlackApproval && prepared.state === 'ready' && !prepared.execution.prdId) {
+      setPendingSlackScaffold(prepared.execution);
+    }
+    return prepared;
+  },
 });

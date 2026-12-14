@@ -10,8 +10,8 @@ import { withChannelGuidance } from '../lib/channel';
  * Slack collects choices. The linked member approves the saved request before the Computer runs.
  */
 export const SCAFFOLD_IN_SLACK =
-  'Use prepare-precast-project to collect choices in this Slack thread. When the user explicitly asked to build and preparation is ready, end your reply with exactly one fenced agentbase-slack-scaffold block. Put only the exact execution JSON returned by the preparation tool inside that block. AgentBase saves the choices and posts an approval link. ' +
-  'Never output the block on an advice-only, paused, or cancelled request. Never put credentials in choices. Slack does not pass PDF attachments. Do not call scaffold-precast-project or read-precast-prd in Slack. Never claim a build started before approval.';
+  'Use prepare-precast-project to collect choices in this Slack thread. When the user explicitly asks to build, set requestSlackApproval on each preparation call for that project. The tool submits the exact choices once ready and AgentBase posts the approval link. ' +
+  'Leave requestSlackApproval off for advice-only, paused, or cancelled requests. Never put credentials in choices. Slack does not pass PDF attachments. Do not call scaffold-precast-project or read-precast-prd in Slack. Never claim a build started before approval.';
 
 export function createScaffoldBuilderAgent() {
   return new Agent({

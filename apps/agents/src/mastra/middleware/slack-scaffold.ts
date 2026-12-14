@@ -1,6 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { currentAgentBaseProof } from '../lib/request-context';
+import {
+  currentAgentBaseProof,
+  currentChannel,
+  takePendingSlackScaffold,
+} from '../lib/request-context';
 import { scaffoldProject, scaffoldProjectInput } from '../tools/scaffold-project';
+import { attachHandoffPart } from '../lib/raya-handoff';
 
 const requestPrefix = 'precast-slack-approved:v1:';
 const resultPrefix = 'precast-slack-result:v1:';
@@ -14,6 +19,24 @@ export function createSlackScaffoldMiddleware(build = scaffoldProject) {
   return async (context: Context, next: () => Promise<void>) => {
     if (context.req.method !== 'POST' || context.req.path !== '/api/a2a/scaffold-builder')
       return next();
+    if (currentChannel()?.provider === 'slack') {
+      await next();
+      const request = takePendingSlackScaffold();
+      if (!request || !context.res.headers.get('content-type')?.includes('application/json'))
+        return;
+      const body = await context.res
+        .clone()
+        .json()
+        .catch(() => null);
+      if (
+        !attachHandoffPart(body, { kind: 'data', data: { agentbase: { slackScaffold: request } } })
+      )
+        return;
+      const headers = new Headers(context.res.headers);
+      headers.delete('content-length');
+      context.res = new Response(JSON.stringify(body), { status: context.res.status, headers });
+      return;
+    }
     const proof = currentAgentBaseProof();
     if (!proof.agentbaseChain || !proof.rayaUserDelegation) return next();
 

@@ -50,6 +50,7 @@ export interface RequestContext {
   pendingCard?: unknown[];
   /** Raya handoffs `hand_off` made during this turn, taken once by the handoff middleware. */
   pendingHandoffs?: Array<{ to: string; request: string }>;
+  pendingSlackScaffold?: unknown;
   /** T-504: where the person is writing (Slack DM or channel), a formatting hint only. */
   channel?: { provider: 'slack'; conversation: 'dm' | 'channel' } | undefined;
 }
@@ -86,6 +87,18 @@ export function currentAgentBaseProof(): {
 /** T-504: the channel this turn came from (see lib/channel.ts), or `undefined` on the web. */
 export function currentChannel(): RequestContext['channel'] {
   return storage.getStore()?.channel;
+}
+
+export function setPendingSlackScaffold(execution: unknown) {
+  const store = storage.getStore();
+  if (store?.channel?.provider === 'slack') store.pendingSlackScaffold = execution;
+}
+
+export function takePendingSlackScaffold() {
+  const store = storage.getStore();
+  const execution = store?.pendingSlackScaffold;
+  if (store) delete store.pendingSlackScaffold;
+  return execution;
 }
 
 export function currentInboundText(): string {

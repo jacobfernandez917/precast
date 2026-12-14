@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { runWithRequestContext } from '../lib/request-context';
+import { runWithRequestContext, setPendingSlackScaffold } from '../lib/request-context';
 import type { scaffoldProject } from '../tools/scaffold-project';
 import { createSlackScaffoldMiddleware } from './slack-scaffold';
 
@@ -31,6 +31,25 @@ function request(text: string) {
 }
 
 describe('Slack scaffold continuation', () => {
+  it('returns the preparation tool choices as a data part without asking the model to copy them', async () => {
+    const ctx = request('Please build this');
+    await runWithRequestContext({ channel: { provider: 'slack', conversation: 'dm' } }, () =>
+      createSlackScaffoldMiddleware()(ctx, async () => {
+        setPendingSlackScaffold(choices);
+        ctx.res = Response.json({
+          jsonrpc: '2.0',
+          result: {
+            kind: 'message',
+            parts: [{ kind: 'text', text: 'Ready for approval.' }],
+          },
+        });
+      }),
+    );
+    expect((await ctx.res.json()).result.parts[1]).toEqual({
+      kind: 'data',
+      data: { agentbase: { slackScaffold: choices } },
+    });
+  });
   it('passes the exact approved choices to the existing build without a model turn', async () => {
     const build = vi.fn(async () => ({ state: 'succeeded' })) as unknown as typeof scaffoldProject;
     const ctx = request('precast-slack-approved:v1:' + JSON.stringify(choices));
