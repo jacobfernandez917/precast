@@ -257,9 +257,7 @@ export function AgentChat({
             <Heading
               level={2}
               className={
-                useLandingLayout
-                  ? 'text-[clamp(1.8rem,4vw,3.2rem)] leading-[1.08] tracking-tight'
-                  : undefined
+                useLandingLayout ? 'text-2xl leading-tight tracking-tight sm:text-3xl' : undefined
               }
             >
               What can I help you with?
@@ -371,7 +369,7 @@ export function AgentChat({
           elapsedSeconds={elapsedSeconds}
           onSend={sendMessage}
           suggestion={suggestion}
-          extraInputs={presentation === 'landing'}
+          compact={useLandingLayout}
         />
         {presentation === 'landing' && isLanding && (
           <section aria-label="Suggested prompts" className="flex flex-wrap justify-center gap-2">

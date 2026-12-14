@@ -5,7 +5,6 @@ import { Button } from '@astryxdesign/core/Button';
 import { z } from 'zod';
 import { Text } from '@astryxdesign/core/Text';
 import { AgentChat, type ChatSnapshot } from './AgentChat';
-import { AssistantWorkbench } from './AssistantWorkbench';
 
 const savedChats = z
   .array(
@@ -76,97 +75,94 @@ export function AssistantHome({ userId, name }: { userId: string; name: string }
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-surface">
-      <AssistantWorkbench
-        navigation={
-          <div className="flex items-center gap-2">
-            <Button label="New chat" size="sm" variant="primary" onClick={startNewChat} />
-            <Button
-              label={historyOpen ? 'Hide chats' : 'Chats'}
-              size="sm"
-              variant="ghost"
-              onClick={() => setHistoryOpen(!historyOpen)}
-            />
-          </div>
-        }
+      <nav
+        aria-label="Chats"
+        className="flex items-center gap-2 border-b border-border px-3 py-2 sm:px-4"
       >
-        <div
-          className="relative flex min-h-0 min-w-0 flex-1"
-          style={{ background: 'var(--color-background-muted)' }}
-        >
-          {historyOpen && (
-            <aside
-              aria-label="Chat history"
-              className="absolute inset-y-0 left-0 z-10 flex w-64 max-w-full flex-col gap-3 overflow-y-auto border-r border-border bg-surface p-4 shadow-lg lg:relative lg:shadow-none"
-            >
-              <label className="grid gap-1 text-sm">
-                Search chats
-                <input
-                  className="rounded border border-border bg-background p-2"
-                  value={filter}
-                  onChange={(event) => setFilter(event.target.value)}
-                />
-              </label>
-              <label className="grid gap-1 text-sm">
-                Project for this chat
-                <input
-                  className="rounded border border-border bg-background p-2"
-                  maxLength={80}
-                  value={project}
-                  onChange={(event) => setProject(event.target.value)}
-                />
-              </label>
-              {[...visibleChats].map(([group, entries]) => (
-                <section
-                  className="grid gap-1 border-t border-border pt-2"
-                  key={group}
-                  aria-label={group || 'Ungrouped'}
-                >
-                  <Text type="supporting">{group || 'Ungrouped'}</Text>
-                  {entries.map((chat) => (
-                    <button
-                      key={chat.id}
-                      type="button"
-                      aria-current={chat.id === (active?.id ?? draft)}
-                      className="truncate rounded p-2 text-left text-sm hover:bg-background aria-current:bg-background"
-                      onClick={() => {
-                        setActive(chat);
-                        setProject(chat.project ?? '');
-                        setHistoryOpen(false);
-                      }}
-                    >
-                      {chat.turns[0]?.question}
-                    </button>
-                  ))}
-                </section>
-              ))}
-              {!visibleChats.size && (
-                <Text type="supporting">
-                  {filter ? 'No matching chats.' : 'No saved chats yet.'}
-                </Text>
-              )}
-              {storageError && (
-                <p role="status" className="text-sm">
-                  Chat history could not be saved or loaded on this device.
-                </p>
-              )}
-            </aside>
-          )}
-          {ready ? (
-            <AgentChat
-              key={active?.id ?? draft}
-              initial={active}
-              presentation="landing"
-              welcome={<p className="text-sm font-medium text-secondary">Hello, {name}</p>}
-              onSave={writeChat}
-              onReset={startNewChat}
-            />
-          ) : (
-            <p role="status" className="m-auto">
-              Loading chat…
-            </p>
-          )}
-        </div>
-      </AssistantWorkbench>
+        <Button label="New chat" size="sm" variant="primary" onClick={startNewChat} />
+        <Button
+          label={historyOpen ? 'Hide chats' : 'Chats'}
+          size="sm"
+          variant="ghost"
+          onClick={() => setHistoryOpen(!historyOpen)}
+          aria-expanded={historyOpen}
+        />
+      </nav>
+      <div
+        className="relative flex min-h-0 min-w-0 flex-1"
+        style={{ background: 'var(--color-background-muted)' }}
+      >
+        {historyOpen && (
+          <aside
+            aria-label="Chat history"
+            className="absolute inset-y-0 left-0 z-10 flex w-64 max-w-full flex-col gap-3 overflow-y-auto border-r border-border bg-surface p-4 shadow-lg lg:relative lg:shadow-none"
+          >
+            <label className="grid gap-1 text-sm">
+              Search chats
+              <input
+                className="rounded border border-border bg-background p-2"
+                value={filter}
+                onChange={(event) => setFilter(event.target.value)}
+              />
+            </label>
+            <label className="grid gap-1 text-sm">
+              Project for this chat
+              <input
+                className="rounded border border-border bg-background p-2"
+                maxLength={80}
+                value={project}
+                onChange={(event) => setProject(event.target.value)}
+              />
+            </label>
+            {[...visibleChats].map(([group, entries]) => (
+              <section
+                className="grid gap-1 border-t border-border pt-2"
+                key={group}
+                aria-label={group || 'Ungrouped'}
+              >
+                <Text type="supporting">{group || 'Ungrouped'}</Text>
+                {entries.map((chat) => (
+                  <button
+                    key={chat.id}
+                    type="button"
+                    aria-current={chat.id === (active?.id ?? draft)}
+                    className="truncate rounded p-2 text-left text-sm hover:bg-background aria-current:bg-background"
+                    onClick={() => {
+                      setActive(chat);
+                      setProject(chat.project ?? '');
+                      setHistoryOpen(false);
+                    }}
+                  >
+                    {chat.turns[0]?.question}
+                  </button>
+                ))}
+              </section>
+            ))}
+            {!visibleChats.size && (
+              <Text type="supporting">{filter ? 'No matching chats.' : 'No saved chats yet.'}</Text>
+            )}
+            {storageError && (
+              <p role="status" className="text-sm">
+                Chat history could not be saved or loaded on this device.
+              </p>
+            )}
+          </aside>
+        )}
+        {ready ? (
+          <AgentChat
+            key={active?.id ?? draft}
+            initial={active}
+            presentation="landing"
+            welcome={<p className="text-sm font-medium text-secondary">Hello, {name}</p>}
+            onSave={writeChat}
+            onReset={startNewChat}
+          />
+        ) : (
+          <p role="status" className="m-auto">
+            Loading chat…
+          </p>
+        )}
+      </div>
     </div>
   );
 }

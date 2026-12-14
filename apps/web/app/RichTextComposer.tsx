@@ -7,14 +7,13 @@ import { Button } from '@astryxdesign/core/Button';
 import { Text } from '@astryxdesign/core/Text';
 import { ToggleButton } from '@astryxdesign/core/ToggleButton';
 import { useEffect, useMemo, useRef, type FormEvent } from 'react';
-import { ComposerInputs } from './ComposerInputs';
 import { composerDocumentToMarkdown } from './lib/composer-markdown';
 
 interface RichTextComposerProps {
   placeholder: string;
   isSending: boolean;
   elapsedSeconds: number;
-  extraInputs?: boolean;
+  compact?: boolean;
   suggestion?: { text: string } | undefined;
   onSend: (message: string) => Promise<boolean>;
 }
@@ -34,7 +33,7 @@ export function RichTextComposer({
   elapsedSeconds,
   onSend,
   suggestion,
-  extraInputs,
+  compact,
 }: RichTextComposerProps) {
   const editorRef = useRef<Editor | null>(null);
   const onSendRef = useRef(onSend);
@@ -113,18 +112,6 @@ export function RichTextComposer({
     }
   }, [editor, suggestion]);
 
-  function insertText(text: string) {
-    if (isSendingRef.current) return;
-    editor
-      ?.chain()
-      .focus('end')
-      .command(({ tr }) => {
-        tr.insertText(text);
-        return true;
-      })
-      .run();
-  }
-
   const editorState =
     useEditorState({
       editor,
@@ -149,18 +136,16 @@ export function RichTextComposer({
     <form onSubmit={submitForm} aria-label="Message composer" className="flex flex-col gap-2">
       <div
         className={
-          extraInputs
+          compact
             ? 'precast-composer assistant-composer min-w-0 rounded-2xl border border-border bg-surface shadow-sm focus-within:border-[var(--color-border-emphasized)]'
             : 'precast-composer min-w-0 overflow-hidden rounded-xl border border-border bg-surface'
         }
       >
         <EditorContent editor={editor} />
         <div
-          className={`flex flex-wrap items-start justify-between gap-2 p-2 ${extraInputs ? 'px-3 pb-3' : 'border-t border-border'}`}
+          className={`flex flex-wrap items-start gap-2 p-2 ${compact ? 'justify-end px-3 pb-3' : 'justify-between border-t border-border'}`}
         >
-          {extraInputs ? (
-            <ComposerInputs disabled={!editor || isSending} onInsert={insertText} />
-          ) : (
+          {!compact && (
             <div role="toolbar" aria-label="Message formatting" className="flex flex-wrap gap-1">
               <ToggleButton
                 label="Bold"
@@ -201,7 +186,7 @@ export function RichTextComposer({
           />
         </div>
       </div>
-      {!extraInputs && <Text type="supporting">Enter to send · Shift+Enter for a new line</Text>}
+      {!compact && <Text type="supporting">Enter to send · Shift+Enter for a new line</Text>}
     </form>
   );
 }

@@ -24,14 +24,10 @@ Replace `apps/web/public/sign-in-placeholder.webp` with your project's image. Th
 decorative and the form fills the screen on narrow layouts.
 
 The default text-chat home uses the project's APC theme. It opens with suggested prompts and a
-rich-text composer, optional browser dictation, and text or Markdown attachments you can review
-before sending. Saved chats can be searched or grouped by project on the same browser and
-account. The work area docks alongside chat on desktop and opens as a separate view on smaller
-screens. The default composer keeps attachment, dictation, and send controls together. Tiptap
-keyboard shortcuts still support formatting. Use this landing only for text chat when the prompt,
-PRD, and every supplied document leave UI unspecified. Projects with UI
-requirements use their prescribed entry point. The generated PRD records workspace keeps its
-own layout.
+composer that supports formatting through Tiptap keyboard shortcuts. Saved chats can be searched
+or grouped by project on the same browser and account. Use this landing only for text chat when
+the prompt, PRD, and every supplied document leave UI unspecified. Projects with UI requirements
+use their prescribed entry point. The generated PRD records workspace keeps its own layout.
 
 For a model picker, set the web build variable `NEXT_PUBLIC_CHAT_MODELS` to a JSON list
 such as `[{"label":"Fast","agentId":"quick-assistant"}]`. Point each entry to a deployed agent
