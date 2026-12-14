@@ -1047,8 +1047,9 @@ upgrade and agent deployments need to pick up the upgraded revision.
    permissions, and the expected payer.
 3. Push the upgraded project and redeploy the existing import from the verified
    commit. When deploy on push is enabled, confirm that it activated that commit.
-   Coordinate external deployments with their owners. Stage the rollout by
-   environment and record a compatible rollback or forward recovery path.
+   Coordinate external deployments with their owners. Include an authorized review
+   if changed agent capabilities invalidate an existing approval. Stage the rollout
+   by environment and record a compatible rollback or forward recovery path.
 4. Invoke the live agent through the same AgentBase caller path that depends on
    the change. Confirm the deployed revision, response, and changed behavior.
    For a model billing change, confirm payer attribution on the resulting usage.
