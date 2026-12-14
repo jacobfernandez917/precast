@@ -122,7 +122,7 @@ describe('APP-037 pnpm agentbase:import: the Studio walkthrough, through the MCP
       'web-id': 'web-app',
       'web-release': 'web-release',
       'expect-commit': 'b'.repeat(40),
-      'web-variable-groups': 'preview-namespace',
+      'web-variable-groups': ' preview-namespace, shared-namespace ',
       environment: 'Preview',
     });
     expect(result.published).toEqual([]);
@@ -134,11 +134,43 @@ describe('APP-037 pnpm agentbase:import: the Studio walkthrough, through the MCP
         releaseId: 'web-release',
         commit: 'b'.repeat(40),
         environment: 'Preview',
-        variableGroupIds: ['preview-namespace'],
+        variableGroupIds: ['preview-namespace', 'shared-namespace'],
       },
     });
     expect(tools.names()).not.toContain('agentbase.import_agent');
   });
+  it('inspects a registered app revision and renames the app by ID', async () => {
+    const appId = 'registered-app';
+    const commit = 'b'.repeat(40);
+    const tools = fakeTools({
+      'agentbase.hosted_web': (args) => ({
+        body:
+          args.action === 'inspect' ? { commit, ref: args.ref } : { id: appId, name: args.name },
+      }),
+    });
+    const manage = (flags: Record<string, string>) => run(tools, { 'web-id': appId, ...flags });
+
+    await expect(manage({ web: 'inspect', ref: 'release' })).resolves.toMatchObject({
+      result: { details: { commit, ref: 'release' } },
+    });
+    await manage({ web: 'inspect' });
+    await expect(
+      manage({ web: 'rename', 'web-name': '  Claims workspace  ' }),
+    ).resolves.toMatchObject({
+      result: { details: { id: appId, name: 'Claims workspace' } },
+    });
+    expect((await failure(manage({ web: 'rename', 'web-name': '   ' })))?.hint).toContain(
+      '--web-name=<name>',
+    );
+    expect(
+      tools.calls.filter(({ name }) => name === 'agentbase.hosted_web').map(({ args }) => args),
+    ).toEqual([
+      { action: 'inspect', appId, ref: 'release' },
+      { action: 'inspect', appId },
+      { action: 'rename', appId, name: 'Claims workspace' },
+    ]);
+  });
+
   it('cancels a queued build, unpublishes the active release, and removes the selected domain', async () => {
     const appId = 'a11a0000-0000-4000-8000-000000000001';
     const queued = 'a11a0000-0000-4000-8000-000000000002';
@@ -577,6 +609,7 @@ describe('APP-038 hosted source lifecycle through an HTTP MCP simulation', () =>
           ],
         },
       });
+      expect(log).toContain('Namespace ID: namespace-1');
       expect(log.join('\n')).not.toContain(syntheticValue);
       expect(JSON.stringify(fixture.calls)).not.toContain(syntheticValue);
       await expect(execute({ 'github-installations': true })).resolves.toMatchObject({

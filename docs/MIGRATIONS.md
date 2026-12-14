@@ -104,6 +104,14 @@ says so** — silence means the entry is incomplete, not that there's nothing to
 
 ## 4. Releases
 
+## v0.15.3 — Hosted app management (2026-12-14)
+
+**Automatic.** Run `pnpm precast:update --apply --ref=v0.15.3` to update the
+deployment CLI in an existing project. Use `--web=inspect` for the registered
+app's exact commit and `--web=rename` to edit its name. Registered app management
+requires an AgentBase connection and works without a Git remote. Variables setup
+prints the namespace ID for use when deploying.
+
 ## v0.15.2 — AgentBase Agent Manifest v1 (2026-12-14)
 
 **Project files.** To opt an existing `agentbase.import.json` into v1 validation, add

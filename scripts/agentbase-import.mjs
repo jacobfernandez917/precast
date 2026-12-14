@@ -495,6 +495,7 @@ export async function runImport({
     const action = flags.web;
     const appId = flags['web-id'];
     const releaseId = flags['web-release'];
+    const name = flags['web-name'];
     const variables = flags['web-variable-groups'];
     const version = flags['web-version'];
     const hostname = flags['web-hostname'];
@@ -521,16 +522,27 @@ export async function runImport({
         'Use --web-hostname=<hostname>.',
       );
     }
+    if (action === 'rename' && !(typeof name === 'string' && name.trim())) {
+      throw new ImportError('Provide a new app name.', 'Use --web-name=<name>.');
+    }
     const actions = {
       list: { action },
-      create: { action, name: flags['web-name'], repoUrl, githubInstallationId },
+      create: { action, name, repoUrl, githubInstallationId },
       status: common,
+      inspect: { ...common, ...(typeof flags.ref === 'string' ? { ref: flags.ref } : {}) },
+      rename: { ...common, name: typeof name === 'string' ? name.trim() : name },
       deploy: {
         ...common,
         releaseId,
         commit: flags['expect-commit'],
         environment: flags.environment,
-        variableGroupIds: typeof variables === 'string' ? variables.split(',').filter(Boolean) : [],
+        variableGroupIds:
+          typeof variables === 'string'
+            ? variables
+                .split(',')
+                .map((id) => id.trim())
+                .filter(Boolean)
+            : [],
       },
       cancel: { ...common, releaseId },
       preview: { ...common, releaseId },
@@ -606,6 +618,7 @@ export async function runImport({
     log(
       `${updating ? 'Updated' : 'Created'} Variables namespace "${details.name}" for ${details.environment}.`,
     );
+    if (details.id) log(`Namespace ID: ${details.id}`);
     return { details, published: [] };
   }
 
@@ -1012,9 +1025,11 @@ Operate a hosted source:
   --rollback=<deployment-id> --expected-active=<deployment-id>
   Use --acknowledge-sharing only after reviewing the proposed sharing.
 
-Operate an AgentBase DEV web app:
+Operate an AgentBase web app on DEV or LOCAL:
   --web=list | --web=create --web-name=<name> --github-installation=<id>
   --web=status --web-id=<app-id>
+  --web=inspect --web-id=<app-id> [--ref=<branch|tag|sha>]
+  --web=rename --web-id=<app-id> --web-name=<name>
   --web=deploy --web-id=<app-id> --web-release=<new-uuid> --expect-commit=<full-sha>
     --environment=Preview|Production --web-variable-groups=<id,id>
   --web=cancel --web-id=<app-id> --web-release=<release-id>
@@ -1075,8 +1090,9 @@ Operate an AgentBase DEV web app:
     flags.runtime ||
     flags.rollback ||
     flags['disable-auto-deploy'];
+  const usesRegisteredWebApp = flags.web !== undefined && flags.web !== 'create';
   const repo =
-    variableSetup || discovery
+    variableSetup || discovery || usesRegisteredWebApp
       ? {}
       : typeof flags['repo-url'] === 'string'
         ? { repoUrl: flags['repo-url'], dirty: false, unpushed: false }

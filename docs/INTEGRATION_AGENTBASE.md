@@ -305,12 +305,20 @@ Telemetry needs nothing either. At deploy AgentBase injects the `OTEL_*` setting
 
 After pushing the project and connecting its GitHub installation, use
 `pnpm agentbase:import --web=create --web-name=<name> --github-installation=<id>`.
-Keep the returned app ID. Create separate runtime Variables namespaces for
+Keep the returned app ID, find it with `--web=list`, or copy it from Studio. Once
+registered, manage an app from any connected Precast checkout, including one without
+a Git remote. Rename it with `--web=rename --web-id=<app-id> --web-name=<name>`.
+
+Create separate runtime Variables namespaces for
 Preview and Production. Select only the names the web app needs and pass
 `--web-runtime-vars --variable-env-file=<local-runtime-file>` to the existing
-`--create-variables` command.
+`--create-variables` command. Use the namespace ID printed by that command.
+Inspect the stored repository at the branch, tag, or SHA you want, then pass its
+returned commit to deploy. Omit `--ref` to inspect the registered repository’s
+default branch.
 
 ```bash
+pnpm agentbase:import --web=inspect --web-id=<app-id> --ref=<branch-or-tag>
 pnpm agentbase:import --web=deploy --web-id=<app-id> --web-release=<new-uuid> \
   --expect-commit=<full-sha> --environment=Preview --web-variable-groups=<namespace-id>
 pnpm agentbase:import --web=status --web-id=<app-id>
