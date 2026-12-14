@@ -171,6 +171,34 @@ describe('APP-037 pnpm agentbase:import: the Studio walkthrough, through the MCP
     ]);
   });
 
+  it('configures and disables push builds for a hosted app', async () => {
+    const tools = fakeTools({
+      'agentbase.hosted_web': (args) => ({ body: { deployOnPush: args.branch ?? null } }),
+    });
+    const manage = (args: Record<string, string>) => run(tools, { 'web-id': 'app', ...args });
+    const invalid = await failure(manage({ web: 'enable-deploy-on-push', ref: 'release' }));
+    expect(invalid?.hint).toContain('--environment=Preview|Production');
+    await manage({
+      web: 'enable-deploy-on-push',
+      ref: 'release',
+      environment: 'Production',
+      'web-variable-groups': 'first, second',
+    });
+    await manage({ web: 'disable-deploy-on-push' });
+    expect(
+      tools.calls.filter(({ name }) => name === 'agentbase.hosted_web').map(({ args }) => args),
+    ).toEqual([
+      {
+        action: 'enable-deploy-on-push',
+        appId: 'app',
+        branch: 'release',
+        environment: 'Production',
+        variableGroupIds: ['first', 'second'],
+      },
+      { action: 'disable-deploy-on-push', appId: 'app' },
+    ]);
+  });
+
   it('cancels a queued build, unpublishes the active release, and removes the selected domain', async () => {
     const appId = 'a11a0000-0000-4000-8000-000000000001';
     const queued = 'a11a0000-0000-4000-8000-000000000002';

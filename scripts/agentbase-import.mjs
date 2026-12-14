@@ -527,6 +527,24 @@ export async function runImport({
     if (action === 'rename' && !(typeof name === 'string' && name.trim())) {
       throw new ImportError('Provide a new app name.', 'Use --web-name=<name>.');
     }
+    if (
+      action === 'enable-deploy-on-push' &&
+      (typeof flags.ref !== 'string' ||
+        !flags.ref.trim() ||
+        !['Preview', 'Production'].includes(flags.environment))
+    ) {
+      throw new ImportError(
+        'Choose the GitHub branch and deployment environment.',
+        'Use --ref=<branch> --environment=Preview|Production. Production publishes successful builds.',
+      );
+    }
+    const variableGroupIds =
+      typeof variables === 'string'
+        ? variables
+            .split(',')
+            .map((id) => id.trim())
+            .filter(Boolean)
+        : [];
     const actions = {
       list: { action },
       create: { action, name, repoUrl, githubInstallationId },
@@ -538,14 +556,15 @@ export async function runImport({
         releaseId,
         commit: flags['expect-commit'],
         environment: flags.environment,
-        variableGroupIds:
-          typeof variables === 'string'
-            ? variables
-                .split(',')
-                .map((id) => id.trim())
-                .filter(Boolean)
-            : [],
+        variableGroupIds,
       },
+      'enable-deploy-on-push': {
+        ...common,
+        branch: flags.ref,
+        environment: flags.environment,
+        variableGroupIds,
+      },
+      'disable-deploy-on-push': common,
       cancel: { ...common, releaseId },
       preview: { ...common, releaseId },
       logs: { ...common, releaseId, kind: flags['web-log-kind'] ?? 'build' },
@@ -1034,6 +1053,9 @@ Operate an AgentBase web app on DEV or LOCAL:
   --web=rename --web-id=<app-id> --web-name=<name>
   --web=deploy --web-id=<app-id> --web-release=<new-uuid> --expect-commit=<full-sha>
     --environment=Preview|Production --web-variable-groups=<id,id>
+  --web=enable-deploy-on-push --web-id=<app-id> --ref=<branch>
+    --environment=Preview|Production [--web-variable-groups=<id,id>]
+  --web=disable-deploy-on-push --web-id=<app-id>
   --web=cancel --web-id=<app-id> --web-release=<release-id>
   --web=preview|logs --web-id=<app-id> --web-release=<release-id> [--web-log-kind=runtime]
   --web=promote|rollback --web-id=<app-id> --web-release=<release-id> --web-version=<current-version>

@@ -229,6 +229,7 @@ for scoped Variables, private previews, publication, logs, rollback and custom d
 Precast v0.15.1 adds build cancellation, unpublish, and custom domain removal to the CLI.
 **v0.15.3** adds hosted app inspection and rename, support for managing registered apps from a connected checkout without an origin, and Variables namespace IDs in setup output.
 **v0.15.4** directs users to the managed app hostname when custom domains are paused.
+**v0.15.5** adds opt-in deploy on push for hosted web apps on compatible AgentBase installations.
 
 ### 5. Update it
 

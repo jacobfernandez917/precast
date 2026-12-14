@@ -285,6 +285,8 @@ The connected-model check accepts surrounding explanation and requires its marke
 
 | APP-037 | `pnpm agentbase:import` does the Studio import through AgentBase's MCP tools: imports, publishes each agent and subscribes the connected Application; waits for a build that outlasts the call; a later run sets the model only when asked; a failed build stops before publishing and repeats AgentBase's next step; a sharing refusal lists what would be shared, exits 2 and is acknowledged only by the flag; every refusal is a sentence with what to do; `--status` changes nothing and `--no-publish` stops after the build; sign-in is PKCE on the loopback callback with no secret; the tool call is sent as the person; the repository URL carries no credential and unpushed work is noticed | Covered by `apps/web/test/agentbase-import.spec.ts` (9 tests) |
 
+| WEB-HOSTED-PUSH | CLI requires an explicit branch and environment, passes scoped namespaces in order, and disables automatic app builds by ID | Covered by `apps/web/test/agentbase-import.spec.ts` |
+
 | WEB-HOSTED-MANAGEMENT | CLI inspects and renames a registered app by ID, preserves the requested Git revision and namespace order, and refuses a blank name | Covered by `apps/web/test/agentbase-import.spec.ts` |
 
 | AGT-PRODUCT-COMPUTER | Generated-agent browser tools default off; exact HTTPS domains only; separate service identity and General profile; no shell, typing, mail-send or payment operations; reviewed clicks bind the observed page hash and resume saved arguments; scroll is non-idempotent; unfinished outcomes retain receipts; own leases refresh after handoff; terminal receipts allow another task; service identities isolate shared storage; uncertain external effects are reconciled without replay. | Automated |

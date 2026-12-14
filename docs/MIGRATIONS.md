@@ -104,6 +104,12 @@ says so** — silence means the entry is incomplete, not that there's nothing to
 
 ## 4. Releases
 
+## v0.15.5 — Deploy hosted apps on push (2026-12-14)
+
+**Automatic.** Run `pnpm precast:update --apply --ref=v0.15.5` to add the web
+deploy-on-push commands. They require an AgentBase installation with hosted app
+push support and a GitHub App connection subscribed to push events.
+
 ## v0.15.4 — Managed app addresses (2026-12-14)
 
 **Automatic.** Run `pnpm precast:update --apply --ref=v0.15.4` for CLI guidance

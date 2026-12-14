@@ -339,6 +339,19 @@ then run `--web=unpublish --web-id=<id> --web-version=<current-version>`.
 If the publication changed, review status again before choosing to retry.
 Unpublishing preserves the releases and publication history.
 
+### Deploy the web app on push
+
+With GitHub App push events enabled, configure a branch, environment, and scoped
+Variables. Preview builds stay private. Production builds publish after readiness
+checks. A newer manual publication takes priority over the automatic release.
+
+```bash
+pnpm agentbase:import --web=enable-deploy-on-push --web-id=<app-id> --ref=<branch> \
+  --environment=Preview --web-variable-groups=<namespace-id>
+pnpm agentbase:import --web=status --web-id=<app-id>
+pnpm agentbase:import --web=disable-deploy-on-push --web-id=<app-id>
+```
+
 Use the managed hostname reported by `--web=status` after publishing. DEV uses
 `agentbase-apps.dynv6.net` and LOCAL uses `agentbase-apps.localhost`. Custom domain
 setup and routing are paused by default.
