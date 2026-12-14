@@ -164,7 +164,7 @@ export async function prepareScaffoldWithPrd(
 export const prepareScaffoldTool = createTool({
   id: 'prepare-precast-project',
   description:
-    'Before scaffolding, supply only the preferences the user has given for this project. Returns one next question in bootstrap order, or the ready execution request. No side effects. Set useDefaults only if the user explicitly asks to use defaults.',
+    'Before scaffolding, supply only the preferences the user has given for this project. Returns one next question in bootstrap order, or the ready execution request. It does not run a build. For an explicit Slack build request, set requestSlackApproval so the platform can offer approval once choices are ready. Set useDefaults only if the user explicitly asks to use defaults.',
   inputSchema: scaffoldPreferences,
   outputSchema: preparationResult,
   execute: async (input) => {

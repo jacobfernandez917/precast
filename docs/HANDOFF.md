@@ -12,6 +12,10 @@
 
 ## 1. Current state (overwrite on each handoff)
 
+The hosted Scaffold Builder can collect setup choices in Slack and build on the linked
+member's Computer once they review and approve the saved request in Versa. See
+[Build from Slack](INTEGRATION_AGENTBASE.md#build-from-slack) for environment requirements.
+
 New web layouts start with an Astryx template review and use the selected APC theme.
 
 T-342 routes a confirmed conversational product brief through the existing guarded PRD materializer. PDF builds retain the original attachment source. An explicitly chosen numeric total follows the filtered records.

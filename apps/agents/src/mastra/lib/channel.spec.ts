@@ -98,9 +98,8 @@ describe('AGT-063 · agents know when they answer in Slack', () => {
 });
 
 /**
- * AGT-064 (T-509): in Slack there is no Raya conversation, so no PRD can be pending and nothing can
- * be built there. A plain setup step must not fail on a PRD the person never mentioned, and the
- * builder says where building happens instead.
+ * AGT-064 (T-509/T-571): Slack has no attached PRD. The builder can prepare a Slack build
+ * and request approval. Direct Computer execution stays inside a signed-in Raya scope.
  */
 describe('AGT-064 · the Scaffold Builder in Slack', () => {
   it('has no pending PRD outside Raya, so setup steps never fail on one', async () => {
@@ -140,7 +139,7 @@ describe('AGT-064 · the Scaffold Builder in Slack', () => {
     }
   });
 
-  it('tells the builder in Slack, and only there, that building happens in Raya', async () => {
+  it('asks for approval instead of running Computer tools directly on Slack turns', async () => {
     const { SCAFFOLD_IN_SLACK } = await import('../agents/scaffold-builder');
     const instructions = withChannelGuidance('Base rules.', SCAFFOLD_IN_SLACK);
     expect(instructions()).toBe('Base rules.');
@@ -148,10 +147,11 @@ describe('AGT-064 · the Scaffold Builder in Slack', () => {
       { channel: { provider: 'slack', conversation: 'dm' } },
       instructions,
     );
-    expect(inSlack).toContain('In Slack you cannot build a project or read a PRD');
-    expect(inSlack).toContain('never say a PRD is missing when they did not mention one');
+    expect(inSlack).toContain('set requestSlackApproval');
+    expect(inSlack).toContain('Only mention that limit if the user refers to an attachment');
+    expect(inSlack).toContain('Do not call scaffold-precast-project or read-precast-prd in Slack');
     expect(inSlack.indexOf('This conversation is in Slack')).toBeLessThan(
-      inSlack.indexOf('In Slack you cannot build'),
+      inSlack.indexOf('set requestSlackApproval'),
     );
   });
 });

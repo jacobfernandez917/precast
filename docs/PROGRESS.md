@@ -10,6 +10,8 @@ Precast v0.14.0 adds commit-verified hosted deployment and recovery through Agen
 Precast v0.14.1 adds offline help for the import CLI.
 See the release ledger for upgrading from an earlier scaffold.
 
+The hosted Builder supports Slack setup and a signed-in Versa approval for the saved build.
+
 The template now supports a credential-gated development preview inside Raya. Only one exact
 approved HTTPS parent origin is emitted into a connected build; the default remains unframeable.
 Connected scaffolds also preflight the approved setup descriptor before creating project files.

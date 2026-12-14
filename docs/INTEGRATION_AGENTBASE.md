@@ -2,7 +2,19 @@
 
 ## Build from Slack
 
-Ask the Scaffold Builder to create a project in Slack and answer its setup questions in the same thread. When preparation is complete, review the saved choices and Computer access in the approval link. AgentBase queues the approved build and updates the original Slack thread with the outcome. The imported Builder must have a Computer access proposal and be available in your 917 Versa workspace. PDF requirements can still be supplied in a Versa conversation.
+1. Connect the imported Precast Scaffold Builder to Slack through AgentBase Studio. Use
+   Precast v0.15.6 or later with the AgentBase Slack approval relay and the Versa Slack build
+   review route. The agent must have a Computer access proposal and be available in your Versa
+   workspace. Link your Slack identity to the same account you use to sign in to Versa.
+2. Ask the Builder to create a project in Slack and answer the setup questions in the same
+   thread. Once the choices are ready, open the approval link and review the project settings
+   and Computer permissions. If the project needs saved credentials or public preview access,
+   the normal Computer setup and preview approvals still apply.
+3. Approve the request. AgentBase queues a build using the saved choices and posts the result
+   in the original Slack thread. A public preview is included only when the build verifies one.
+
+PDF requirements can be supplied in a Versa conversation. If the approval or build fails,
+check the request state and the Computer activity before asking for a retry.
 
 ## PRD attachments through Raya
 
@@ -990,11 +1002,10 @@ that other people can read the thread. On the web nothing changes.
 instructions: withChannelGuidance('You are the …'),
 ```
 
-An agent that cannot do part of its job in Slack says so with a second argument, added only on Slack
-turns. The Scaffold Builder uses it: building runs on the person's Raya Computer from a Raya
-conversation, and Slack passes no attachments, so in Slack it settles the setup choices and tells
-the person to build in Raya. Outside a Raya conversation no PRD can be pending, so a setup step
-never fails on a PRD nobody mentioned (`inRayaConversation()` in `lib/request-context.ts`).
+The Scaffold Builder uses Slack-specific instructions to prepare choices and request
+approval. The approved build runs on the person's Raya Computer. Slack passes no PDF
+attachments, so setup continues from preferences supplied in the thread. See
+[Build from Slack](#build-from-slack) for account linking and permissions.
 
 The metadata is a formatting hint, never authority. It comes from the request body, so it must not
 decide who the person is or what they may do; identity stays with the headers AgentBase sets

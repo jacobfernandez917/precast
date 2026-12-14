@@ -104,6 +104,19 @@ says so** — silence means the entry is incomplete, not that there's nothing to
 
 ## 4. Releases
 
+## v0.15.6 — Scaffold from Slack with Versa approval (2026-12-14)
+
+**Hosted Builder.** Redeploy the Precast Scaffold Builder from this revision. The selected
+environment must support the AgentBase Slack approval relay and Versa's Slack build review
+route. Link the Slack identity, make the Builder available in Versa, and configure its
+Computer proposal. The approval page confirms the saved choices and grants the
+Computer access listed in the existing proposal. See [Build from Slack](INTEGRATION_AGENTBASE.md#build-from-slack).
+
+**Project files.** The Slack workflow belongs to the hosted Builder. Derived projects can
+upgrade their managed Precast files as usual. New scaffolds also include the Astryx
+template-first guidance for web layouts and clearer failure messages when publishing
+managed web apps.
+
 ## v0.15.5 — Deploy hosted apps on push (2026-12-14)
 
 **Automatic.** Run `pnpm precast:update --apply --ref=v0.15.5` to add the web

@@ -1,5 +1,7 @@
+import { noopObserve } from '@mastra/core/tools';
 import { describe, expect, it, vi } from 'vitest';
-import { runWithRequestContext, setPendingSlackScaffold } from '../lib/request-context';
+import { runWithRequestContext } from '../lib/request-context';
+import { prepareScaffoldTool } from '../tools/prepare-scaffold';
 import type { scaffoldProject } from '../tools/scaffold-project';
 import { createSlackScaffoldMiddleware } from './slack-scaffold';
 
@@ -31,11 +33,24 @@ function request(text: string) {
 }
 
 describe('Slack scaffold continuation', () => {
+  const invocation = { observe: noopObserve };
+  const preferences = {
+    projectName: choices.projectName,
+    theme: 'nova' as const,
+    model: 'later' as const,
+    database: 'later' as const,
+    useDefaults: false,
+  };
+
   it('returns the preparation tool choices as a data part without asking the model to copy them', async () => {
     const ctx = request('Please build this');
     await runWithRequestContext({ channel: { provider: 'slack', conversation: 'dm' } }, () =>
       createSlackScaffoldMiddleware()(ctx, async () => {
-        setPendingSlackScaffold(choices);
+        const prepared = await prepareScaffoldTool.execute!(
+          { ...preferences, requestSlackApproval: true },
+          invocation,
+        );
+        expect(prepared).toMatchObject({ state: 'ready', execution: choices });
         ctx.res = Response.json({
           jsonrpc: '2.0',
           result: {
@@ -50,6 +65,21 @@ describe('Slack scaffold continuation', () => {
       data: { agentbase: { slackScaffold: choices } },
     });
   });
+  it.each([
+    { ...preferences, requestSlackApproval: false },
+    { ...preferences, database: undefined, requestSlackApproval: true },
+  ])('only emits a request for an explicit build with complete choices', async (input) => {
+    const ctx = request('Scaffold setup');
+    const reply = { result: { kind: 'message', parts: [{ kind: 'text', text: 'Setup.' }] } };
+    await runWithRequestContext({ channel: { provider: 'slack', conversation: 'dm' } }, () =>
+      createSlackScaffoldMiddleware()(ctx, async () => {
+        await prepareScaffoldTool.execute!(input, invocation);
+        ctx.res = Response.json(reply);
+      }),
+    );
+    expect(await ctx.res.json()).toEqual(reply);
+  });
+
   it('passes the exact approved choices to the existing build without a model turn', async () => {
     const build = vi.fn(async () => ({ state: 'succeeded' })) as unknown as typeof scaffoldProject;
     const ctx = request('precast-slack-approved:v1:' + JSON.stringify(choices));
