@@ -40,7 +40,7 @@ them fails a command rather than a review.
 
 |                       |                                                                                               |
 | --------------------- | --------------------------------------------------------------------------------------------- |
-| `pnpm verify`         | typecheck + lint + test — what CI runs, and what to run before pushing                        |
+| `pnpm verify`         | typecheck + lint + test — run before pushing                                                  |
 | `pnpm verify:all`     | the above plus build and end-to-end                                                           |
 | `pnpm poc`            | build and start the Docker stack, wait for health, print the URLs                             |
 | `pnpm test:e2e`       | Playwright                                                                                    |
