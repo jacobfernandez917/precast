@@ -395,6 +395,8 @@ const REFUSALS = {
     'Run --web=status, review the current publication, and use its version if you still want to change it.',
   hosted_web_release_not_cancellable:
     'Run --web=status to see whether the build has been queued or has already finished.',
+  hosted_web_custom_domains_disabled:
+    'Custom domains are paused. Run --web=status and open the managed hostname.',
   hosted_web_domain_not_found: 'Run --web=status to check which custom domains belong to this app.',
 };
 
@@ -1037,6 +1039,7 @@ Operate an AgentBase web app on DEV or LOCAL:
   --web=promote|rollback --web-id=<app-id> --web-release=<release-id> --web-version=<current-version>
   --web=unpublish --web-id=<app-id> --web-version=<current-version>
   --web=add-domain|verify-domain|remove-domain --web-id=<app-id> --web-hostname=<hostname>
+    Available only when --web=status reports customDomainsEnabled.
 
   --no-open   Print the browser sign-in link instead of opening it.
   --help      Show this help without signing in.`);

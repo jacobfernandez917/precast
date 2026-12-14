@@ -104,6 +104,11 @@ says so** — silence means the entry is incomplete, not that there's nothing to
 
 ## 4. Releases
 
+## v0.15.4 — Managed app addresses (2026-12-14)
+
+**Automatic.** Run `pnpm precast:update --apply --ref=v0.15.4` for CLI guidance
+on using the managed app hostname while custom domains are paused.
+
 ## v0.15.3 — Hosted app management (2026-12-14)
 
 **Automatic.** Run `pnpm precast:update --apply --ref=v0.15.3` to update the

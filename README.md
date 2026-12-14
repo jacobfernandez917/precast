@@ -228,6 +228,7 @@ AgentBase DEV can manage the web app separately from its agents. See
 for scoped Variables, private previews, publication, logs, rollback and custom domains.
 Precast v0.15.1 adds build cancellation, unpublish, and custom domain removal to the CLI.
 **v0.15.3** adds hosted app inspection and rename, support for managing registered apps from a connected checkout without an origin, and Variables namespace IDs in setup output.
+**v0.15.4** directs users to the managed app hostname when custom domains are paused.
 
 ### 5. Update it
 

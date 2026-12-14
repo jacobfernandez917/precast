@@ -339,7 +339,11 @@ then run `--web=unpublish --web-id=<id> --web-version=<current-version>`.
 If the publication changed, review status again before choosing to retry.
 Unpublishing preserves the releases and publication history.
 
-Register a custom hostname using `--web=add-domain --web-id=<id>
+Use the managed hostname reported by `--web=status` after publishing. DEV uses
+`agentbase-apps.dynv6.net` and LOCAL uses `agentbase-apps.localhost`. Custom domain
+setup and routing are paused by default.
+
+When app status reports `customDomainsEnabled: true`, register a custom hostname using `--web=add-domain --web-id=<id>
 --web-hostname=<hostname>`. Add the returned ownership TXT record and check it
 using `--web=verify-domain`. Install the certificate validation CNAME from
 that response, then verify again. Use the returned target for the final DNS
