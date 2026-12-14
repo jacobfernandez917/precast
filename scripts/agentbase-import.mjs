@@ -394,7 +394,13 @@ const REFUSALS = {
   hosted_web_publication_conflict:
     'Run --web=status, review the current publication, and use its version if you still want to change it.',
   hosted_web_release_not_cancellable:
-    'Run --web=status to see whether the build has been queued or has already finished.',
+    'Run --web=status to see whether the release has already finished.',
+  hosted_web_release_unreachable:
+    'Check the release runtime logs and its readiness endpoint before publishing or rolling back.',
+  hosted_web_submission_failed:
+    'The worker could not accept the build. Run --web=status, then queue a new release ID to retry.',
+  hosted_web_variables_missing:
+    'Add the required runtime Variables to the selected namespaces before saving deploy on push or building.',
   hosted_web_custom_domains_disabled:
     'Custom domains are paused. Run --web=status and open the managed hostname.',
   hosted_web_domain_not_found: 'Run --web=status to check which custom domains belong to this app.',

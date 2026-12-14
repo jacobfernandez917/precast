@@ -113,6 +113,16 @@ const failure = (p: Promise<unknown>) =>
   );
 
 describe('APP-037 pnpm agentbase:import: the Studio walkthrough, through the MCP tools', () => {
+  it.each([
+    ['hosted_web_release_unreachable', 'readiness endpoint'],
+    ['hosted_web_submission_failed', 'new release ID'],
+    ['hosted_web_variables_missing', 'required runtime Variables'],
+  ])('offers a recovery action when hosted web returns %s', async (error, guidance) => {
+    const tools = fakeTools({ 'agentbase.hosted_web': () => ({ isError: true, body: { error } }) });
+    const result = await failure(run(tools, { web: 'status', 'web-id': 'web-app' }));
+    expect(result?.hint).toContain(guidance);
+  });
+
   it('sends the exact web revision and Variables namespace without importing agents', async () => {
     const tools = fakeTools({
       'agentbase.hosted_web': () => ({ body: { id: 'web-release', status: 'QUEUED' } }),

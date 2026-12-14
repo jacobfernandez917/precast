@@ -28,7 +28,6 @@
   ],
   "advisory": [
     ".env.example",
-    ".github/workflows/ci.yml",
     ".github/workflows/package-image.yml",
     "agentbase.import.json",
     "docker/package-image.Dockerfile",

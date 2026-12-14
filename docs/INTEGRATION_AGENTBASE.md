@@ -352,6 +352,10 @@ pnpm agentbase:import --web=status --web-id=<app-id>
 pnpm agentbase:import --web=disable-deploy-on-push --web-id=<app-id>
 ```
 
+AgentBase checks the branch's required runtime Variables before saving deploy on push.
+If the build worker refuses a submission, check its status and retry with a new release ID.
+Check the declared readiness endpoint and runtime logs when publication or rollback fails.
+
 Use the managed hostname reported by `--web=status` after publishing. DEV uses
 `agentbase-apps.dynv6.net` and LOCAL uses `agentbase-apps.localhost`. Custom domain
 setup and routing are paused by default.
