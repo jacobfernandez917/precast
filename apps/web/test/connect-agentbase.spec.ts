@@ -1,3 +1,5 @@
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   ConnectError,
@@ -21,6 +23,19 @@ import {
  * them. Exercised with a fake `fetch`; nothing leaves the process.
  */
 const SECRET = 'sekrit-value-never-shown';
+
+it('prints help and exits before entering the connection flow', () => {
+  const script = fileURLToPath(new URL('../../../scripts/connect-agentbase.mjs', import.meta.url));
+  for (const flag of ['--help', '-h']) {
+    const result = spawnSync(process.execPath, [script, flag, '--agentbase-url=bad-url'], {
+      encoding: 'utf8',
+      timeout: 3000,
+    });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('Usage: pnpm connect');
+    expect(result.stderr).toBe('');
+  }
+});
 // Studio's tab carries the boilerplate's name in every project, but this file is a rename target:
 // written out, the name would be renamed here and not in the script, and the case would fail in
 // every derived project. Assembled at runtime, as in rename-project.spec.ts.

@@ -41,6 +41,7 @@
  */
 
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
   existsSync,
   mkdirSync,
@@ -69,6 +70,7 @@ const KINDS = {
   update: { label: 'Update (safe — you never touched these)', write: true },
   new: { label: 'New in Precast', write: true },
   restore: { label: 'Missing locally — restore', write: true },
+  merge: { label: 'Update upstream text and keep local additions', write: true },
   conflict: { label: 'CONFLICT (changed both upstream and here)', write: false },
   unknown: { label: 'Differs, no baseline recorded', write: false },
   yours: { label: 'Yours (customized here, unchanged upstream)', write: false },
@@ -180,6 +182,23 @@ export function classify({ base, local, up }) {
   return 'conflict';
 }
 
+const APPENDABLE_FILES = new Set(['.gitignore', 'CLAUDE.md']);
+
+/** Retain a local suffix only when the original upstream bytes are still an exact prefix. */
+export function mergeAppendedText(baselineHash, local, upstream) {
+  if (!baselineHash || !upstream.endsWith('\n')) return null;
+  const prefix = createHash('sha256');
+  let start = 0;
+  for (let end = local.indexOf('\n') + 1; end > 0; end = local.indexOf('\n', end) + 1) {
+    if (end === local.length) return null;
+    prefix.update(local.slice(start, end));
+    start = end;
+    if (prefix.copy().digest('hex') !== baselineHash) continue;
+    return upstream + local.slice(end);
+  }
+  return null;
+}
+
 function buildPlan({ tmp, lock, manifest }) {
   const managed = manifest.managed ?? [];
   const advisory = manifest.advisory ?? [];
@@ -196,13 +215,25 @@ function buildPlan({ tmp, lock, manifest }) {
   const plan = [];
   for (const rel of [...paths].sort()) {
     if (rel === LOCK_FILE) continue;
+    const local = join(rootDir, rel);
+    const upstream = join(tmp, rel);
+    const baseline = lock.files?.[rel] ?? null;
     const kind = classify({
-      base: lock.files?.[rel] ?? null,
-      local: hashFile(join(rootDir, rel)),
-      up: hashFile(join(tmp, rel)),
+      base: baseline,
+      local: hashFile(local),
+      up: hashFile(upstream),
     });
     if (!kind) continue;
-    plan.push({ rel, kind, advisory: matches(rel, advisory) && !matches(rel, managed) });
+    const merged =
+      kind === 'conflict' && APPENDABLE_FILES.has(rel)
+        ? mergeAppendedText(baseline, readFileSync(local, 'utf-8'), readFileSync(upstream, 'utf-8'))
+        : null;
+    plan.push({
+      rel,
+      kind: merged === null ? kind : 'merge',
+      merged,
+      advisory: matches(rel, advisory) && !matches(rel, managed),
+    });
   }
   return plan;
 }
@@ -215,7 +246,16 @@ function report(plan, { from, to, apply, force }) {
 
   console.log(`\nPrecast ${from} → ${to}\n`);
 
-  for (const kind of ['update', 'new', 'restore', 'conflict', 'unknown', 'yours', 'removed']) {
+  for (const kind of [
+    'update',
+    'merge',
+    'new',
+    'restore',
+    'conflict',
+    'unknown',
+    'yours',
+    'removed',
+  ]) {
     const entries = group((e) => e.kind === kind && !e.advisory);
     if (!entries.length) continue;
     console.log(`${KINDS[kind].label} — ${entries.length}`);
@@ -266,7 +306,7 @@ function applyPlan(plan, tmp, force) {
       writeFileSync(`${dest}.precast-bak`, readFileSync(dest));
     }
     mkdirSync(dirname(dest), { recursive: true });
-    writeFileSync(dest, readFileSync(join(tmp, e.rel)));
+    writeFileSync(dest, e.merged ?? readFileSync(join(tmp, e.rel)));
     written++;
     taken.push(e.rel);
   }

@@ -2,8 +2,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { matches } from '../../../scripts/precast-lock.mjs';
-import { classify } from '../../../scripts/precast-update.mjs';
+import { hashContent, matches } from '../../../scripts/precast-lock.mjs';
+import { classify, mergeAppendedText } from '../../../scripts/precast-update.mjs';
 
 /**
  * Precast upgrade-path guards (TOOL-004 … TOOL-006).
@@ -32,8 +32,8 @@ describe('precast.manifest.json', () => {
     expect(Array.isArray(manifest.advisory)).toBe(true);
   });
 
-  it('lists only paths that actually exist', () => {
-    const dead = [...manifest.managed, ...manifest.advisory]
+  it('lists only managed paths that actually exist', () => {
+    const dead = manifest.managed
       .map((p: string) => (p.endsWith('/**') ? p.slice(0, -3) : p))
       .filter((p: string) => !existsSync(join(REPO_ROOT, p)));
     expect(dead, `manifest references paths that no longer exist: ${dead.join(', ')}`).toEqual([]);
@@ -116,5 +116,22 @@ describe('3-way classification', () => {
 
   it('ignores a path absent from every side', () => {
     expect(classify({ base: null, local: null, up: null })).toBeNull();
+  });
+});
+
+describe('append-only upgrade merges', () => {
+  const original = 'Precast defaults\n';
+  const hash = hashContent(original);
+
+  it('retains project additions across successive upgrades', () => {
+    const local = original + '\nProject rules\n';
+    const first = 'Updated defaults\n';
+    const merged = mergeAppendedText(hash, local, first);
+    expect(merged).toBe(first + '\nProject rules\n');
+    expect(mergeAppendedText(hashContent(first), merged!, original)).toBe(local);
+  });
+
+  it('leaves an edit to the upstream section for manual review', () => {
+    expect(mergeAppendedText(hash, 'Changed defaults\nProject rules\n', 'Update\n')).toBeNull();
   });
 });

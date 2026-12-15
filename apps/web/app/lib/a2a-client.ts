@@ -438,7 +438,7 @@ function taskStateOf(raw: unknown): A2aTaskState | undefined {
 const HTTP_HINT: Record<number, string> = {
   401: 'the agent endpoint refused the credentials',
   403: 'the agent endpoint refused access (is the Application subscribed to this agent?)',
-  404: 'no agent answers at that address',
+  404: 'confirm the agent address and check that its visibility and subscription allow this Application to call it',
   408: 'the agent endpoint timed out',
   429: 'too many requests; try again shortly',
 };

@@ -345,7 +345,20 @@ export function parseFlags(args) {
 }
 
 async function main() {
-  const flags = parseFlags(process.argv.slice(2));
+  const args = process.argv.slice(2);
+  if (args.includes('--help') || args.includes('-h')) {
+    process.stdout.write(
+      'Usage: pnpm connect [--check]\n' +
+        '       node scripts/connect-agentbase.mjs [--help | -h]\n\n' +
+        'Verify an AgentBase Application and save its model and credentials to .env.\n' +
+        'Use --check to verify the saved connection without writing.\n' +
+        'Options: --agentbase-url=URL --agentbase-token-url=URL\n' +
+        '         --agentbase-client-id=ID --agentbase-model=SLUG\n' +
+        'Enter the client secret at the hidden prompt or set AGENTBASE_CLIENT_SECRET.\n',
+    );
+    return;
+  }
+  const flags = parseFlags(args);
   const check = flags.check === true;
   const envPath = fileURLToPath(new URL('../.env', import.meta.url));
   const envText = existsSync(envPath) ? readFileSync(envPath, 'utf8') : '';

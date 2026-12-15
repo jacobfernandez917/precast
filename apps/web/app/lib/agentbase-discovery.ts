@@ -302,9 +302,10 @@ export async function resolveAgentUrl(agentId: string): Promise<ResolveResult> {
         `AgentBase has no subscribed agent whose card names it "${agentId}". ` +
         (known.length
           ? `Discovered: ${known.join(', ')}. `
-          : 'This Application has no ACTIVE agent subscriptions. ') +
-        `Subscribe the Application to that agent's listing in AgentBase Studio, or set ` +
-        `${overrideEnvVarName(agentId)} to pin its invocation URL.`,
+          : 'No active agent subscriptions returned an accessible agent card. ') +
+        `In AgentBase Studio, check the agent's visibility and the Application's subscription. ` +
+        `An Only me agent requires an Application owned by its creator. ` +
+        `Use ${overrideEnvVarName(agentId)} if the Application already has access and you need to pin the invocation URL.`,
     };
   }
 

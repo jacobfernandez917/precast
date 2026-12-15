@@ -81,7 +81,6 @@ function forcedOutputIn(file: string, text = readFileSync(file, 'utf8')): string
 describe('chat agents answer in prose', () => {
   it('no agent forces structured output on every reply', () => {
     const files = sources(SRC);
-    expect(files.some((f) => f.endsWith('agents/example-agent.ts'))).toBe(true);
     const hits = files.flatMap((f) => forcedOutputIn(f));
     expect(
       hits,

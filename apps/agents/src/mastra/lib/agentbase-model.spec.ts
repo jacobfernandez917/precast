@@ -541,6 +541,19 @@ describe('gatewayFetch — the run a model call belongs to (AgentBase T-523)', (
     expect(sent).toHaveLength(0);
   });
 
+  it('uses the hosted media organization without looking it up in the registry', async () => {
+    vi.stubEnv('AGENTBASE_MEDIA_ORG', 'hosted-org');
+    try {
+      const sent = stubAgentBase();
+      await agentBaseMediaFetch('example-agent', { modelSlug: 'image' }, '/images/generations');
+      expect(sent.map(({ url }) => url)).toEqual([
+        'https://agentbase.example.com/proxy/llm/hosted-org/image/v1/images/generations',
+      ]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('AGT-065: outside a turn there is no chain to send, and the call still goes out', async () => {
     const sent = stubAgentBase();
     await gatewayFetch('example-agent')('https://agentbase.invalid/llm/v1/chat/completions', {

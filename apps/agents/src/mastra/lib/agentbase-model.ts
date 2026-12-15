@@ -384,23 +384,42 @@ export function gatewayFetch(agentId: string): typeof fetch {
 
 /**
  * Make an image or video request on the same AgentBase origin as the agent's chat gateway.
- * Pass the model's registry organization and variant slugs, which can differ from the chat model.
+ * Pass the model's registry organization for cross-organization models. Otherwise use the
+ * configured media organization or the organization named by the chat gateway.
  */
 export async function agentBaseMediaFetch(
   agentId: string,
-  target: { organizationSlug: string; modelSlug: string },
+  target: { organizationSlug?: string; modelSlug: string },
   path: '/images/generations' | '/videos' | `/videos/${string}`,
   init?: RequestInit,
 ): Promise<Response> {
-  const origin = new URL(await resolveLlmBaseUrl(agentId)).origin;
-  const { organizationSlug, modelSlug } = target;
+  const configuredOrg =
+    target.organizationSlug ?? process.env.AGENTBASE_MEDIA_ORG ?? process.env.AGENTBASE_ORG;
+  const api = process.env.AGENTBASE_URL?.trim();
+  const base = new URL(
+    process.env.AGENTBASE_LLM_BASE_URL?.trim() ||
+      (configuredOrg && api && !api.includes('example.com')
+        ? api
+        : await resolveLlmBaseUrl(agentId)),
+  );
+  const organizationSlug =
+    configuredOrg ?? /^\/proxy\/llm\/([\w-]+)(?:\/|$)/.exec(base.pathname)?.[1];
+  if (!organizationSlug) {
+    const shape = base.pathname.replace(/[\w-]+/g, (segment) =>
+      ['llm', 'proxy', 'v1'].includes(segment) ? segment : '<segment>',
+    );
+    throw new Error(
+      `The AgentBase gateway (${shape}) has no media organization. Pass the model's organization or set AGENTBASE_ORG.`,
+    );
+  }
+  const { modelSlug } = target;
   if (
     ![organizationSlug, modelSlug].every((slug) => /^[a-zA-Z0-9_-]+$/.test(slug)) ||
     !/^\/(?:images\/generations|videos(?:\/[a-zA-Z0-9_-]+(?:\/content)?)?)$/.test(path)
   ) {
     throw new Error('Invalid AgentBase media gateway target or path.');
   }
-  const url = `${origin}/proxy/llm/${organizationSlug}/${modelSlug}/v1${path}`;
+  const url = `${base.origin}/proxy/llm/${organizationSlug}/${modelSlug}/v1${path}`;
   return fetchModelGateway(agentId, url, init);
 }
 

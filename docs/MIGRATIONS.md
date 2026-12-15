@@ -104,6 +104,30 @@ says so** — silence means the entry is incomplete, not that there's nothing to
 
 ## 4. Releases
 
+## Unreleased — Hosted routing and upgrade compatibility
+
+### Projects with separate environment files
+
+Current Precast templates use one root `.env`. If your project uses a local
+`scripts/env-files.mjs` helper for per-app files, keep that helper as part of your project.
+Before upgrading, check the imports from your customized `scripts/poc.mjs` and any connection or
+bootstrap scripts. Either carry those imports forward with the helper, or move the settings into
+the root `.env` and resolve any duplicated keys before removing the helper. Keep the files
+git-ignored. Run `pnpm poc` afterward and check that both apps receive their expected settings.
+
+### Release notes
+
+- `pnpm connect --help` prints usage offline without reading or writing `.env`.
+- Precast can merge appended project notes in `CLAUDE.md` and appended rules in `.gitignore`.
+  If the project changed the original lines, review the reported conflict.
+- Use `agentBaseMediaFetch` for image and video requests. Provide the media publisher's slug for a
+  cross-organization model. It otherwise uses the hosted media organization, an existing
+  `AGENTBASE_ORG`, or the organization in the chat gateway URL.
+- Keep conversation replies in prose. For a specialist that must return JSON, use a tool or
+  workflow with a structured result, or choose **Orchestrator only** in the AgentBase import so
+  people reach the specialist through the crew. The prose test also runs in projects where the
+  example agent was removed.
+
 ## v0.15.6 — Scaffold from Slack with Versa approval (2026-12-14)
 
 **Hosted Builder.** Redeploy the Precast Scaffold Builder from this revision. The selected
