@@ -493,6 +493,78 @@ describe('APP-037 pnpm agentbase:import: the Studio walkthrough, through the MCP
     expect(built.names()).toEqual(['agentbase.whoami', 'agentbase.import_agent']);
   });
 
+  it('waits for the private listing and subscribes the configured Application without publishing', async () => {
+    const tools = fakeTools({
+      'agentbase.get_agent_visibility': (_args, n) => ({
+        body: { scope: 'private', privateListingId: n === 1 ? null : 'private-listing' },
+      }),
+      'agentbase.list_subscriptions': () => ({
+        body: { items: [{ listingId: 'private-listing', status: 'ACTIVE' }] },
+      }),
+    });
+    const { result } = await run(tools, { scope: 'private' });
+    expect(tools.calls.find(({ name }) => name === 'agentbase.import_agent')?.args).toMatchObject({
+      accessScope: 'private',
+    });
+    expect(tools.names().filter((name) => name === 'agentbase.get_agent_visibility')).toHaveLength(
+      2,
+    );
+    expect(tools.names()).not.toContain('agentbase.publish_agent');
+    expect(tools.calls.find(({ name }) => name === 'agentbase.subscribe')?.args).toEqual({
+      listingId: 'private-listing',
+      application: 'app-2',
+    });
+    expect(result.privateSubscriptions).toEqual([
+      { agent: 'Claims', slug: 'claims', listingId: 'private-listing' },
+    ]);
+  });
+
+  it('resumes an Only me import using its creator catalogue on older AgentBase builds', async () => {
+    const tools = fakeTools({
+      'agentbase.get_agent_visibility': () => ({ body: { scope: 'private' } }),
+      'agentbase.get_agent': () => ({
+        body: {
+          listingId: 'private-listing',
+          agentCardUrl: 'https://api.agentbase.test/proxy/a2a/acme/claims/.well-known/agent.json',
+        },
+      }),
+      'agentbase.list_subscriptions': () => ({
+        body: { items: [{ listingId: 'private-listing', status: 'ACTIVE' }] },
+      }),
+    });
+    await run(tools, { resume: true, 'subscribe-private': true, application: 'claims-web' });
+    expect(tools.names()).not.toContain('agentbase.import_agent');
+    expect(tools.names()).not.toContain('agentbase.publish_agent');
+    expect(tools.calls.find(({ name }) => name === 'agentbase.subscribe')?.args).toEqual({
+      listingId: 'private-listing',
+      application: 'claims-web',
+    });
+  });
+
+  it('refuses to subscribe a shared agent through the private setup path', async () => {
+    const tools = fakeTools({
+      'agentbase.get_agent_visibility': () => ({ body: { scope: 'organization' } }),
+    });
+    await expect(run(tools, { scope: 'private' })).rejects.toThrow('not Only me');
+    expect(tools.names()).not.toContain('agentbase.subscribe');
+    expect(tools.names()).not.toContain('agentbase.publish_agent');
+  });
+
+  it('reports an unverified subscription instead of reporting a connected private agent', async () => {
+    const tools = fakeTools({
+      'agentbase.get_agent_visibility': () => ({
+        body: { scope: 'private', privateListingId: 'private-listing' },
+      }),
+      'agentbase.list_subscriptions': () => ({
+        body: { items: [{ listingId: 'private-listing', status: 'SUSPENDED' }] },
+      }),
+    });
+    await expect(run(tools, { scope: 'private' })).rejects.toThrow(
+      'verify all private subscriptions',
+    );
+    expect(tools.names()).not.toContain('agentbase.publish_agent');
+  });
+
   it('signs in with PKCE on the loopback callback and no secret', () => {
     const tokenUrl = 'https://kc.agentbase.test/realms/agentbase/protocol/openid-connect/token';
     expect(authorizeUrlFrom(tokenUrl)).toBe(

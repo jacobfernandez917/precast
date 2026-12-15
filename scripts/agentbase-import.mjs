@@ -604,6 +604,19 @@ export async function runImport({
     'deployments',
     'runtime',
   ];
+  const privateSubscription = flags.scope === 'private' || flags['subscribe-private'] === true;
+  if (flags['subscribe-private'] !== undefined && flags['subscribe-private'] !== true) {
+    throw new ImportError(
+      'Use --subscribe-private without a value.',
+      'Name the Application with --application=<slug>.',
+    );
+  }
+  if (flags['subscribe-private'] && (flags['no-publish'] || flags.scope === 'organization')) {
+    throw new ImportError(
+      'Private subscription conflicts with the selected options.',
+      'Use --subscribe-private with --resume to connect an existing Only me import, or --scope=private for a new deploy.',
+    );
+  }
   if (actions.filter((key) => flags[key] !== undefined).length > 1) {
     throw new ImportError('Only one import action can run at a time.', 'Choose a single action.');
   }
@@ -933,7 +946,11 @@ export async function runImport({
         environment,
         ...(typeof flags.ref === 'string' ? { ref: flags.ref } : {}),
         ...(typeof flags.name === 'string' ? { name: flags.name } : {}),
-        ...(typeof flags.scope === 'string' ? { accessScope: flags.scope } : {}),
+        ...(privateSubscription
+          ? { accessScope: 'private' }
+          : typeof flags.scope === 'string'
+            ? { accessScope: flags.scope }
+            : {}),
         ...(typeof flags.model === 'string' ? { model: flags.model } : {}),
         ...(typeof flags['expect-commit'] === 'string'
           ? { expectedCommitSha: flags['expect-commit'] }
@@ -1002,6 +1019,75 @@ export async function runImport({
       ? undefined
       : (apps.body.items ?? []).find((a) => a.clientId === clientId);
     application = mine?.id;
+  }
+
+  if (privateSubscription) {
+    if (!application) throw refusal('agentbase.subscribe', { code: 'application_required' });
+    if (!state.agents.length)
+      throw new ImportError(
+        'The import has no registered agent to subscribe to.',
+        'Check the import in Studio.',
+      );
+
+    const privateSubscriptions = [];
+    const attempts = Math.max(
+      1,
+      Math.ceil(Math.min(timeoutMs, 120_000) / Math.max(pollMs, 250)) + 1,
+    );
+    for (const agent of state.agents) {
+      let listingId;
+      for (let attempt = 0; attempt < attempts; attempt++) {
+        const visibility = await ok('agentbase.get_agent_visibility', { agent: agent.id });
+        if (visibility.scope !== 'private') {
+          throw new ImportError(
+            `${agent.name} is not Only me.`,
+            'Review its visibility in Studio before subscribing the Application.',
+          );
+        }
+        listingId = visibility.privateListingId;
+        // Older AgentBase releases expose the private listing through the creator's catalogue.
+        if (!Object.hasOwn(visibility, 'privateListingId')) {
+          const result = await scopedCall('agentbase.get_agent', { slug: agent.slug });
+          if (
+            result.isError &&
+            (result.body.code ?? result.body.error) !== 'not_found_or_unpublished'
+          )
+            throw refusal('agentbase.get_agent', result.body);
+          if (!result.isError && result.body.agentCardUrl) {
+            const expected = `/proxy/a2a/${organization.slug}/${agent.slug}/.well-known/agent.json`;
+            if (new URL(result.body.agentCardUrl).pathname === expected)
+              listingId = result.body.listingId;
+          }
+        }
+        if (typeof listingId === 'string' && listingId) break;
+        if (attempt === 0) log(`Waiting for ${agent.name}'s private listing.`);
+        if (attempt + 1 < attempts) await sleep(pollMs);
+      }
+      if (!listingId)
+        throw new ImportError(
+          `${agent.name}'s private listing is not available.`,
+          'Sign in as the agent creator, check the listing in Studio, and retry with --resume --subscribe-private.',
+        );
+      privateSubscriptions.push({ agent: agent.name, slug: agent.slug, listingId });
+    }
+    for (const { listingId } of privateSubscriptions)
+      await ok('agentbase.subscribe', { listingId, application });
+    const access = await ok('agentbase.list_subscriptions', { application });
+    const active = new Set(
+      (access.items ?? []).filter((item) => item.status === 'ACTIVE').map((item) => item.listingId),
+    );
+    if (privateSubscriptions.some(({ listingId }) => !active.has(listingId)))
+      throw new ImportError(
+        'AgentBase did not verify all private subscriptions as active.',
+        'Check the Application subscriptions and retry with --resume --subscribe-private.',
+      );
+    record(state, {
+      listingIds: privateSubscriptions.map(({ listingId }) => listingId),
+      applicationId: application,
+    });
+    for (const { agent } of privateSubscriptions)
+      log(`Subscribed the Application to Only me agent ${agent}.`);
+    return { status: state.status, import: state, published, privateSubscriptions };
   }
 
   for (const agent of state.agents) {
@@ -1180,6 +1266,8 @@ Deploy pushed source:
   --org=<slug> --environment=<name> --ref=<branch> --expect-commit=<sha>
   --variables=<namespace> --model=<slug> --mcp-listings=<id,id>
   --scope=private|organization --application=<slug> --no-publish
+  --scope=private deploys Only me and subscribes the selected Application.
+  --resume --subscribe-private --application=<slug> connects an existing Only me import.
 
 Create and connect a developer Application:
   --create-application=<project-slug> --model=<model-slug> [--org=<slug>]
@@ -1439,7 +1527,7 @@ Operate an AgentBase web app on DEV or LOCAL:
       }),
     log: (line) => console.log(line),
   });
-  if (result.published.length) {
+  if (result.published.length || result.privateSubscriptions?.length) {
     console.log(
       '\nThe agents are hosted. To use them from the web app here, set PRECAST_LOCAL_AGENTS=0 in .env and run `pnpm poc`.',
     );
