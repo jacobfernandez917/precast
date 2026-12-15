@@ -117,6 +117,14 @@ git-ignored. Run `pnpm poc` afterward and check that both apps receive their exp
 
 ### Release notes
 
+- In a scaffold project, `pnpm agentbase:import --create-application=<slug> --model=<slug>`
+  signs in as the developer, creates the Application, saves its Precast settings in the root
+  `.env`, and subscribes it to the model. Use `--application-listings=<id,id>` for the exact
+  approved MCP or agent listings, and `--api-url` plus `--token-url` before the project is connected.
+  Use `--resume-application` with the same confirmed Application slug after resolving a
+  pending or refused subscription. On a fresh scaffold, bootstrap with
+  `--agentbase-application=later` to defer both credentials until this command saves them.
+
 - `pnpm connect --help` prints usage offline without reading or writing `.env`.
 - Precast can merge appended project notes in `CLAUDE.md` and appended rules in `.gitignore`.
   If the project changed the original lines, review the reported conflict.

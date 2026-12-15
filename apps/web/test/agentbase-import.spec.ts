@@ -16,6 +16,7 @@ import {
   pkcePair,
   repositoryState,
   runImport,
+  setupApplication,
   signInUrl,
 } from '../../../scripts/agentbase-import.mjs';
 
@@ -30,6 +31,83 @@ import {
  * caller and a fake `fetch`; nothing leaves the process.
  */
 const REPO = 'https://github.com/acme/claims-desk';
+
+it('creates an Application, saves its Precast connection, and resumes subscriptions by slug', async () => {
+  const appId = '10000000-0000-4000-8000-000000000001';
+  const modelId = '10000000-0000-4000-8000-000000000002';
+  const mcpId = '10000000-0000-4000-8000-000000000003';
+  const subscribed: string[] = [];
+  const connections: Record<string, string>[] = [];
+  let created = false;
+  let refuseMcp = true;
+  const api = 'https://api.agentbase.test';
+  const fetch = async (input: string | URL | Request, init?: RequestInit) => {
+    const path = String(input).slice(api.length);
+    expect(new Headers(init?.headers).get('authorization')).toBe('Bearer person-token');
+    if (path === '/mcp') {
+      expect(JSON.parse(String(init?.body)).params.name).toBe('agentbase.get_model');
+      return Response.json({
+        result: { content: [{ text: JSON.stringify({ listingId: modelId }) }] },
+      });
+    }
+    expect(init?.redirect).toBe('error');
+    if (path === '/developer/apps') {
+      expect(JSON.parse(String(init?.body))).toEqual({ name: 'gallygal', slug: 'gallygal' });
+      if (created)
+        return Response.json({ code: 'slug_already_exists', existingId: appId }, { status: 409 });
+      created = true;
+      return Response.json({ id: appId }, { status: 201 });
+    }
+    if (path === `/developer/apps/${appId}/credentials?include_secret=true`) {
+      return Response.json({
+        clientId: 'app-client',
+        clientSecret: 'fixture-secret',
+        tokenUrl: 'https://login.agentbase.test/protocol/openid-connect/token',
+      });
+    }
+    expect(path).toBe(`/developer/apps/${appId}/subscriptions`);
+    if (init?.method === 'POST') {
+      const { listingId } = JSON.parse(String(init.body));
+      if (listingId === mcpId && refuseMcp) {
+        refuseMcp = false;
+        return Response.json({}, { status: 403 });
+      }
+      subscribed.push(listingId);
+      return Response.json({}, { status: 201 });
+    }
+    return Response.json({
+      items: subscribed.map((listingId) => ({ listingId, status: 'ACTIVE' })),
+    });
+  };
+  const options = {
+    apiUrl: api,
+    token: 'person-token',
+    slug: 'gallygal',
+    model: 'claude-sonnet',
+    listingIds: [mcpId],
+    organization: 'org-id',
+    writeConnection: (env: Record<string, string>) => {
+      connections.push(env);
+    },
+    fetch,
+  };
+  await expect(setupApplication(options)).rejects.toThrow('HTTP 403');
+  expect(connections[0]).toEqual({
+    AGENTBASE_URL: api,
+    AGENTBASE_TOKEN_URL: 'https://login.agentbase.test/protocol/openid-connect/token',
+    AGENTBASE_CLIENT_ID: 'app-client',
+    AGENTBASE_CLIENT_SECRET: 'fixture-secret',
+    AGENTBASE_LLM_MODEL: 'claude-sonnet',
+  });
+  await expect(setupApplication(options)).rejects.toThrow('already has this slug');
+  expect(connections).toHaveLength(1);
+  await expect(setupApplication({ ...options, resumeExisting: true })).resolves.toEqual({
+    applicationId: appId,
+    subscriptions: 2,
+  });
+  expect(subscribed).toEqual([modelId, mcpId]);
+});
+
 const AGENT = { id: 'agent-1', slug: 'claims', name: 'Claims', status: 'ACTIVE' };
 const SYNCED = {
   importId: 'imp-1',

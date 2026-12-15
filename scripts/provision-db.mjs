@@ -85,7 +85,7 @@ export function parseEnvFile(text) {
 export function setEnvValue(text, key, value) {
   const line = `${key}=${value}`;
   const re = new RegExp(`^${key}=.*$`, 'm');
-  return re.test(text) ? text.replace(re, line) : `${text.replace(/\n?$/, '\n')}${line}\n`;
+  return re.test(text) ? text.replace(re, () => line) : `${text.replace(/\n?$/, '\n')}${line}\n`;
 }
 
 /** `postgresql://user:***@host:5432/db` — safe to print. */

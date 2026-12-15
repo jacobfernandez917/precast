@@ -75,7 +75,7 @@ describe('bootstrap: AgentBase Models provider', () => {
     );
     const entry = table.slice(table.indexOf("env: 'AGENTBASE_LLM_BASE_URL'"));
     expect(entry.slice(0, entry.indexOf('}'))).toMatch(/optional:\s*true/);
-    expect(src).toMatch(/!f\.optional && !values\[f\.env\]/);
+    expect(src).toMatch(/!f\.optional\s*&&\s*!values\[f\.env\]/);
   });
 
   it('exposes a flag for each setting so it works non-interactively', () => {
@@ -120,5 +120,11 @@ describe('bootstrap: AgentBase Models provider', () => {
     // envVar is null for this provider; the old unconditional reminder would
     // have printed "set null in .env".
     expect(src).toMatch(/llmProvider\?\.key === 'agentbase'/);
+  });
+
+  it('can defer both credentials until the new Application is created', () => {
+    expect(src).toContain("flagVal('agentbase-application') === 'later'");
+    expect(src).toContain("!(applicationDeferred && f.env === 'AGENTBASE_CLIENT_ID')");
+    expect(src).toContain('pnpm agentbase:import --create-application=<slug>');
   });
 });

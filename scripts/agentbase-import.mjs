@@ -29,11 +29,12 @@
  */
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isPlaceholder } from './connect-agentbase.mjs';
-import { parseEnvFile } from './provision-db.mjs';
+import { parseEnvFile, setEnvValue } from './provision-db.mjs';
+import { restrictEnvFile } from './local-secrets.mjs';
 
 export const SIGN_IN_CLIENT = 'agentbase-mcp';
 export const CALLBACK_PORT = 33418;
@@ -151,6 +152,149 @@ export async function callTool({
     payload = {};
   }
   return { isError: body?.result?.isError === true, body: payload };
+}
+
+const LISTING_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const APPLICATION_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+function secureAgentBaseUrl(value) {
+  const url = new URL(value);
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+  if (
+    (url.protocol !== 'https:' && !(local && url.protocol === 'http:')) ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash
+  ) {
+    throw new ImportError('Provide a secure AgentBase URL.', 'Use HTTPS or a local loopback URL.');
+  }
+  return url.href.replace(/\/+$/, '');
+}
+
+/** The Studio Precast connection block, saved without printing its secret. */
+export async function setupApplication({
+  apiUrl,
+  token,
+  slug,
+  model,
+  listingIds,
+  organization,
+  resumeExisting = false,
+  writeConnection,
+  fetch = globalThis.fetch,
+}) {
+  const api = secureAgentBaseUrl(apiUrl);
+  async function request(path, body = undefined) {
+    const response = await fetch(`${api}/developer/apps${path}`, {
+      method: body ? 'POST' : 'GET',
+      redirect: 'error',
+      headers: {
+        authorization: `Bearer ${token}`,
+        'content-type': 'application/json',
+        ...(organization ? { 'x-org-id': organization } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    }).catch(() => {
+      throw new ImportError(
+        'Could not reach the AgentBase Applications API.',
+        'Retry the same Application slug.',
+      );
+    });
+    return { response, body: await response.json().catch(() => ({})) };
+  }
+  async function requireSuccess(path, body = undefined) {
+    const result = await request(path, body);
+    if (!result.response.ok) {
+      throw new ImportError(
+        `AgentBase refused Application setup (HTTP ${result.response.status}).`,
+        'Check your developer access and the Application or listing in Studio. Retry with the same slug.',
+      );
+    }
+    return result.body;
+  }
+
+  const modelMatch = await callTool({
+    apiUrl: api,
+    token,
+    name: 'agentbase.get_model',
+    args: { slug: model },
+    org: organization,
+    fetch,
+  });
+  if (modelMatch.isError || !LISTING_ID.test(modelMatch.body?.listingId ?? '')) {
+    throw new ImportError(
+      'The selected AgentBase model was not found.',
+      'Use the model listing slug.',
+    );
+  }
+
+  const created = await request('', { name: slug, slug });
+  const duplicate = created.response.status === 409 && created.body.code === 'slug_already_exists';
+  if (duplicate && !resumeExisting) {
+    throw new ImportError(
+      'An Application already has this slug.',
+      'Choose a new slug, or use --resume-application after confirming this is the Application for this project.',
+    );
+  }
+  const applicationId = created.response.ok
+    ? created.body.id
+    : duplicate
+      ? created.body.existingId
+      : null;
+  if (!LISTING_ID.test(applicationId ?? '')) {
+    throw new ImportError(
+      `AgentBase did not confirm Application creation (HTTP ${created.response.status}).`,
+      'Check Applications in Studio, then retry with the same slug.',
+    );
+  }
+  // The developer endpoint checks ownership, including on a same-slug retry.
+  const credentials = await requireSuccess(`/${applicationId}/credentials?include_secret=true`);
+  if (
+    typeof credentials.clientId !== 'string' ||
+    !/^[\w.-]+$/.test(credentials.clientId) ||
+    typeof credentials.clientSecret !== 'string' ||
+    !/^[\w.-]+$/.test(credentials.clientSecret)
+  ) {
+    throw new ImportError(
+      'AgentBase did not return usable Application credentials.',
+      'Check the Precast tab in Studio.',
+    );
+  }
+  await writeConnection({
+    AGENTBASE_URL: api,
+    AGENTBASE_TOKEN_URL: secureAgentBaseUrl(credentials.tokenUrl),
+    AGENTBASE_CLIENT_ID: credentials.clientId,
+    AGENTBASE_CLIENT_SECRET: credentials.clientSecret,
+    AGENTBASE_LLM_MODEL: model,
+  });
+
+  const path = `/${applicationId}/subscriptions`;
+  const required = [...new Set([modelMatch.body.listingId, ...listingIds])];
+  async function activeListings() {
+    const { items } = await requireSuccess(path);
+    return new Set(
+      (items ?? []).filter(({ status }) => status === 'ACTIVE').map(({ listingId }) => listingId),
+    );
+  }
+  const active = await activeListings();
+  for (const listingId of required) {
+    if (active.has(listingId)) continue;
+    try {
+      await requireSuccess(path, { listingId });
+    } catch (err) {
+      throw new ImportError(`Subscription for ${listingId} failed. ${err.message}`, err.hint);
+    }
+  }
+  const verified = await activeListings();
+  const outstanding = required.filter((listingId) => !verified.has(listingId));
+  if (outstanding.length) {
+    throw new ImportError(
+      `Subscriptions are not active for ${outstanding.join(', ')}.`,
+      'Review listing approvals in Studio, then rerun setup.',
+    );
+  }
+  return { applicationId, subscriptions: required.length };
 }
 
 /** Create a dedicated Variables namespace using the same write-only API as Studio. */
@@ -1037,6 +1181,12 @@ Deploy pushed source:
   --variables=<namespace> --model=<slug> --mcp-listings=<id,id>
   --scope=private|organization --application=<slug> --no-publish
 
+Create and connect a developer Application:
+  --create-application=<project-slug> --model=<model-slug> [--org=<slug>]
+  [--application-listings=<id,id>] [--api-url=<url> --token-url=<url>]
+  Add --resume-application only when retrying the same project Application.
+  Signs in as you, saves the connection in .env, and verifies the subscriptions.
+
 Set up GitHub and Variables:
   --github-installations | --github-repos --github-installation=<id>
   --github-setup=<name> [--github-org=<owner>] | --github-resume=<id>
@@ -1075,6 +1225,90 @@ Operate an AgentBase web app on DEV or LOCAL:
   }
   const envPath = `${root}.env`;
   const env = existsSync(envPath) ? parseEnvFile(readFileSync(envPath, 'utf8')) : {};
+  if (flags['create-application'] !== undefined) {
+    const slug = flags['create-application'];
+    const model = flags.model;
+    const listings = flags['application-listings'];
+    const listingIds =
+      typeof listings === 'string' ? listings.split(',').map((id) => id.trim()) : [];
+    if (
+      typeof slug !== 'string' ||
+      slug.length > 64 ||
+      !APPLICATION_SLUG.test(slug) ||
+      typeof model !== 'string' ||
+      !/^[a-z0-9][a-z0-9_.-]*$/i.test(model) ||
+      listings === true ||
+      listingIds.some((id) => !LISTING_ID.test(id))
+    ) {
+      throw new ImportError(
+        'Provide an Application slug, a model slug, and valid listing IDs.',
+        'Use --create-application=<slug> --model=<slug> [--application-listings=<id,id>].',
+      );
+    }
+    const api = flags['api-url'] ?? env.AGENTBASE_URL;
+    const issuer = flags['token-url'] ?? env.AGENTBASE_TOKEN_URL;
+    if (
+      typeof api !== 'string' ||
+      typeof issuer !== 'string' ||
+      isPlaceholder(api) ||
+      isPlaceholder(issuer)
+    ) {
+      throw new ImportError(
+        'Select the AgentBase installation first.',
+        'Pass --api-url and --token-url.',
+      );
+    }
+    const apiUrl = secureAgentBaseUrl(api);
+    const tokenUrl = secureAgentBaseUrl(issuer);
+    const token = await signIn({
+      tokenUrl,
+      clientId: env.AGENTBASE_MCP_CLIENT_ID || SIGN_IN_CLIENT,
+      open: !flags['no-open'],
+    });
+    const selected = await callTool({
+      apiUrl,
+      token,
+      name: typeof flags.org === 'string' ? 'agentbase.use_organization' : 'agentbase.whoami',
+      args: typeof flags.org === 'string' ? { organization: flags.org } : {},
+    });
+    const organization = selected.body?.organization?.organizationId;
+    if (selected.isError || typeof organization !== 'string' || !organization) {
+      throw new ImportError(
+        'Select your AgentBase organization.',
+        'Pass --org=<slug> and sign in.',
+      );
+    }
+    const result = await setupApplication({
+      apiUrl,
+      token,
+      slug,
+      model,
+      listingIds,
+      organization,
+      resumeExisting: flags['resume-application'] === true,
+      writeConnection: (values) => {
+        const current = existsSync(envPath) ? readFileSync(envPath, 'utf8') : '';
+        const text = Object.entries(values).reduce(
+          (source, [key, value]) => setEnvValue(source, key, value),
+          current,
+        );
+        const directory = `${root}.precast`;
+        mkdirSync(directory, { recursive: true, mode: 0o700 });
+        const pending = `${directory}/connection-${randomBytes(8).toString('hex')}.tmp`;
+        writeFileSync(pending, text, { mode: 0o600, flag: 'wx' });
+        try {
+          renameSync(pending, envPath);
+        } finally {
+          rmSync(pending, { force: true });
+        }
+        restrictEnvFile(envPath);
+      },
+    });
+    console.log(
+      `Connected Application "${slug}" with ${result.subscriptions} active subscription(s).`,
+    );
+    return;
+  }
   if (isPlaceholder(env.AGENTBASE_URL) || isPlaceholder(env.AGENTBASE_TOKEN_URL)) {
     throw new ImportError(
       'This project is not connected to AgentBase yet.',

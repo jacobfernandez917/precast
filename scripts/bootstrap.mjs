@@ -314,10 +314,14 @@ async function resolvePorts() {
  * `pnpm db:provision` afterwards), and the closing output says exactly what to do.
  */
 let secretDeferred = false;
+let applicationDeferred = false;
 
 async function resolveAgentBaseLlm(prompt) {
   const values = {};
-  secretDeferred = (flagVal('agentbase-client-secret') || '').trim().toLowerCase() === 'later';
+  applicationDeferred = flagVal('agentbase-application') === 'later';
+  secretDeferred =
+    applicationDeferred ||
+    (flagVal('agentbase-client-secret') || '').trim().toLowerCase() === 'later';
 
   // Flags first, so CI / non-interactive runs work without a TTY. The secret may also come
   // from the environment, which is how the skill passes one pasted into the chat: a flag
@@ -328,9 +332,14 @@ async function resolveAgentBaseLlm(prompt) {
     if (fromFlag || fromEnv) values[field.env] = fromFlag || fromEnv;
   }
   if (secretDeferred) delete values.AGENTBASE_CLIENT_SECRET;
+  if (applicationDeferred) delete values.AGENTBASE_CLIENT_ID;
 
   const missing = AGENTBASE_LLM_FIELDS.filter(
-    (f) => !f.optional && !values[f.env] && !(secretDeferred && f.secret),
+    (f) =>
+      !f.optional &&
+      !values[f.env] &&
+      !(secretDeferred && f.secret) &&
+      !(applicationDeferred && f.env === 'AGENTBASE_CLIENT_ID'),
   );
   if (missing.length === 0) return values;
 
@@ -652,7 +661,11 @@ async function main() {
   }
   if (agentBaseLlm) writeEnvValues(agentBaseLlm);
   if (database.mode === 'url') writeEnvValues({ DATABASE_URL: database.url });
-  if (secretDeferred) {
+  if (applicationDeferred) {
+    console.log(
+      '\nCreate and connect the Application with pnpm agentbase:import --create-application=<slug> --model=<slug>.',
+    );
+  } else if (secretDeferred) {
     console.log(
       '\nThe Application client secret is not in .env yet. Open .env, paste the secret after ' +
         'AGENTBASE_CLIENT_SECRET= and save the file.' +
@@ -690,7 +703,10 @@ async function main() {
     );
   }
   console.log('\nNext steps:');
-  if (secretDeferred) {
+  if (applicationDeferred) {
+    console.log('  • Connect the new Application, then run pnpm connect --check.');
+    if (database.mode === 'provision') console.log('  • Create the database:   pnpm db:provision');
+  } else if (secretDeferred) {
     console.log(
       '  • Paste the Application client secret into .env (AGENTBASE_CLIENT_SECRET=) and save.',
     );
