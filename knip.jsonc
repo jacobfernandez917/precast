@@ -5,7 +5,7 @@
   "workspaces": {
     ".": {
       // Run by package scripts, the git hooks, the Claude hooks and each other (`node scripts/x.mjs`).
-      "entry": ["scripts/*.mjs"],
+      "entry": ["scripts/*.mjs", "scripts/emit-import-manifest.d.mts"],
       // lint-staged runs from .githooks/pre-commit through node_modules/.bin; preview-tunnel.mjs
       // loads ssh2 with createRequire, which knip cannot follow.
       "ignoreDependencies": ["lint-staged", "ssh2"],

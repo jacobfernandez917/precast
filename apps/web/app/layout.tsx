@@ -6,9 +6,12 @@ import { APC_THEME } from './theme/apc-theme';
 import './globals.css';
 import { projectBrief } from '@precast/shared';
 
+const fallback = 'Precast';
+
 export const metadata: Metadata = {
-  title: projectBrief?.title ?? 'Precast',
-  description: projectBrief?.mission ?? 'Precast — agent-ready TypeScript monorepo boilerplate.',
+  title: projectBrief?.title ?? fallback,
+  description:
+    projectBrief?.mission ?? `${fallback} — agent-ready TypeScript monorepo boilerplate.`,
 };
 
 // Astryx themes support light/dark; let the browser render the matching UA

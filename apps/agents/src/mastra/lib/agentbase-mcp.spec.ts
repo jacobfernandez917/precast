@@ -5,6 +5,7 @@ import {
   discoverMcpServers,
   resolveAgentMcpTools,
   resolveSubscribedServer,
+  surfaceMcpApproval,
 } from './agentbase-mcp';
 import { currentOnBehalfOf, runWithRequestContext } from './request-context';
 
@@ -614,5 +615,44 @@ describe('createAgentMcpToolset — per caller, recovered without a restart', ()
     expect(first!.disconnect).toHaveBeenCalled();
     expect(second!.disconnect).not.toHaveBeenCalled();
     expect(third!.disconnect).not.toHaveBeenCalled();
+  });
+});
+
+describe('AgentBase held MCP calls', () => {
+  it('returns the Studio approval link with the original JSON-RPC request ID', async () => {
+    const id = '124ef552-2514-4f62-9aaf-5774283dbb15';
+    const approvalUrl = `https://agentbase-studio.example.test/approvals?action=${id}`;
+    const body = JSON.stringify({ jsonrpc: '2.0', method: 'tools/call', id: 42 });
+    const reply = await surfaceMcpApproval(
+      Response.json(
+        { code: 'action_needs_approval', pendingActionId: id, approvalUrl },
+        { status: 409 },
+      ),
+      body,
+      'https://agentbase-api.example.test/proxy/mcp',
+    );
+    expect(await reply.json()).toMatchObject({
+      id: 42,
+      result: { isError: true, content: [{ text: expect.stringContaining(approvalUrl) }] },
+    });
+  });
+
+  it('does not surface a link from an unrelated origin', async () => {
+    const id = '124ef552-2514-4f62-9aaf-5774283dbb15';
+    const response = Response.json(
+      {
+        code: 'action_needs_approval',
+        pendingActionId: id,
+        approvalUrl: `https://example.test/approvals?action=${id}`,
+      },
+      { status: 409 },
+    );
+    expect(
+      await surfaceMcpApproval(
+        response,
+        JSON.stringify({ method: 'tools/call', id: 42 }),
+        'https://agentbase-api.example.test/proxy/mcp',
+      ),
+    ).toBe(response);
   });
 });

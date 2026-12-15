@@ -40,7 +40,7 @@ let cached: CachedToken | null = null;
  * Why a token could not be had: the variables are missing, the token endpoint could not be
  * reached (DNS, connection, TLS), or it answered with an error (wrong secret, unknown client).
  */
-export type TokenFailureReason = 'unconfigured' | 'unreachable' | 'refused';
+type TokenFailureReason = 'unconfigured' | 'unreachable' | 'refused';
 
 export type AccessTokenResult =
   { ok: true; accessToken: string } | { ok: false; error: string; reason: TokenFailureReason };

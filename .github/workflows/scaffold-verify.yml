@@ -1,0 +1,27 @@
+name: Verify a fresh scaffold
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scaffold:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24.22.1
+      - name: Bootstrap and verify a disposable project
+        run: |
+          fixture="$(mktemp -d)"
+          git -c advice.detachedHead=false clone --quiet --no-local "$GITHUB_WORKSPACE" "$fixture/project"
+          cd "$fixture/project"
+          git config user.name "Scaffold Verification"
+          git config user.email "scaffold-verification@example.invalid"
+          node scripts/bootstrap.mjs verification-scaffold --yes --skip-deps --llm-provider=skip --db=later --ports=keep
+          pnpm install --frozen-lockfile
+          pnpm verify

@@ -83,4 +83,9 @@ describe('rename safety', () => {
     expect(out).toContain("PROJECT_NAME = 'vectorizer'");
     expect(out).toContain("id: 'vectorizer-store'");
   });
+  it('keeps the hosted setup grant, preview protocol and generated state stable', () => {
+    const source =
+      "precast_project_setup RAYA_SECRET_FD_PRECAST_PROJECT_SETUP '\\nPRECAST_PREVIEW_BUILD:' '.precast/prd-build.json' 'precast-pnpm-package-image'";
+    expect(replaceToken(source, 'renamed-project')).toBe(source);
+  });
 });

@@ -104,6 +104,17 @@ says so** — silence means the entry is incomplete, not that there's nothing to
 
 ## 4. Releases
 
+### T-636 — Hosted deployment and runtime feedback
+
+- Port the A2A refusal handling in `apps/web/app/lib/a2a-client.ts` into customized
+  web callers. Show the payer-neutral credit message and preserve meaningful refusal codes.
+- Port the gateway error logging in `apps/agents/src/mastra/lib/agentbase-model.ts`
+  into customized model adapters. Log only the gateway status and validated error code.
+- Use the new `scripts/connect-agentbase.mjs` and `scripts/agentbase-import.mjs`
+  for payer and MCP behaviour checks. Update `agentbase-mcp.ts` to pass held-call links through.
+  Commit and push the runtime changes, then redeploy the hosted agent. Older hosted agents
+  also need the signed run-context integration if their model adapter predates it.
+
 ## v0.15.8 — Private AgentBase Application subscriptions (2026-12-15)
 
 **Upgrade.** Run `pnpm precast:update --ref=v0.15.8` to review the update. Run it again with

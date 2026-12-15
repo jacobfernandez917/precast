@@ -191,6 +191,42 @@ export async function listModels({ apiUrl, token, fetch = globalThis.fetch }) {
   return payload.items ?? [];
 }
 
+/** Read the current Application's billing scope without looking up another Application. */
+export async function checkApplicationPayer({ apiUrl, token, fetch = globalThis.fetch }) {
+  try {
+    const response = await fetch(`${apiUrl.replace(/\/+$/, '')}/mcp`, {
+      method: 'POST',
+      redirect: 'error',
+      signal: AbortSignal.timeout(5_000),
+      headers: {
+        authorization: `Bearer ${token}`,
+        'content-type': 'application/json',
+        accept: 'application/json',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'agentbase.get_payer', arguments: {} },
+      }),
+    });
+    if (!response.ok) return null;
+    const envelope = await response.json();
+    const result = envelope?.result;
+    if (!result || result.isError) return null;
+    const payer =
+      result.structuredContent ??
+      JSON.parse(result.content?.find((part) => part.type === 'text')?.text ?? 'null');
+    return payer &&
+      ['developer', 'organization'].includes(payer.payer) &&
+      Number.isFinite(payer.netCredits)
+      ? payer
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Accept a slug, "<provider>/<model-id>" or a bare model id, like the agents do at runtime. */
 export function findModel(items, wanted) {
   if (!wanted) return undefined;
@@ -239,6 +275,19 @@ export async function connect({
     `2/3 ${items.length} model${items.length === 1 ? '' : 's'} published to this Application` +
       (slugs.length ? `: ${slugs.join(', ')}.` : '.'),
   );
+
+  if (check) {
+    const payer = await checkApplicationPayer({ apiUrl: values.AGENTBASE_URL, token, fetch });
+    if (payer) {
+      log.log(
+        `Billing: ${payer.payer === 'developer' ? "the Application owner's personal wallet" : 'the organization wallet'} · ${payer.netCredits} net credits.`,
+      );
+      if (payer.payer === 'developer')
+        log.log('Organization credits do not fund calls from this developer-owned Application.');
+    } else {
+      log.log('Billing could not be checked. See who pays in AgentBase Studio → Applications.');
+    }
+  }
 
   let text = envText;
   const written = [];

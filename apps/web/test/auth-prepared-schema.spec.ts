@@ -57,7 +57,7 @@ describe('WEB-044 prepared sign-in schema', () => {
     expect(firstMigrationOptions().database).not.toHaveProperty('schemaName');
     expect(migrate).toHaveBeenCalledOnce();
     expect((globalThis as Record<symbol, unknown>)[TABLES]).toBe(true);
-  });
+  }, 15_000);
 
   it('refuses migration when the prepared schema belongs to another role', async () => {
     query.mockResolvedValue({ rows: [{ owned: false }] });

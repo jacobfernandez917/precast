@@ -19,9 +19,8 @@
  * the pushed repository (or build its new version when it is already imported), wait for the
  * build, publish each agent inside your organization, and subscribe this project's Application.
  *
- * You sign in as yourself, in the browser, each time: AgentBase accepts these tools from a
- * person only, never from the Application's client secret. The token lives in this process and
- * is never written anywhere. Import calls only name the Variables namespace (`--variables`).
+ * You sign in as yourself in the browser. A private workspace cache reuses an unexpired
+ * access token. Use --sign-out to remove the cache. Import calls only name the Variables namespace (`--variables`).
  * An explicit --create-variables command can send selected .env values directly to the
  * AgentBase Variables API; they never go through an MCP tool call.
  *
@@ -29,7 +28,21 @@
  */
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  closeSync,
+  constants,
+  existsSync,
+  fstatSync,
+  lstatSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { join } from 'node:path';
 import { createServer } from 'node:http';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isPlaceholder } from './connect-agentbase.mjs';
@@ -656,6 +669,20 @@ export async function runImport({
   targetOrg = organization.organizationId;
   log(`Signed in as ${who.name ?? who.email ?? 'you'}, in ${organization.name}.`);
 
+  if (flags.wait !== undefined || flags.promote !== undefined) {
+    if (
+      flags.web !== 'deploy' ||
+      (flags.wait !== undefined && flags.wait !== true) ||
+      (flags.promote !== undefined && flags.promote !== true) ||
+      (flags.promote && flags.environment !== 'Production')
+    ) {
+      throw new ImportError(
+        'Invalid web deployment options.',
+        'Use --wait with --web=deploy, or --promote with a Production deploy.',
+      );
+    }
+  }
+
   if (flags.web !== undefined) {
     const action = flags.web;
     const appId = flags['web-id'];
@@ -741,7 +768,46 @@ export async function runImport({
     if (typeof action !== 'string' || !Object.hasOwn(actions, action)) {
       throw new ImportError('Unknown managed web action.', 'Run pnpm agentbase:import --help.');
     }
-    const details = await ok('agentbase.hosted_web', actions[action]);
+    let details = await ok('agentbase.hosted_web', actions[action]);
+    if (action === 'deploy' && (flags.wait || flags.promote)) {
+      let elapsed = 0;
+      for (;;) {
+        const status = await ok('agentbase.hosted_web', { action: 'status', appId });
+        const release = status.releases?.find((entry) => entry.id === releaseId);
+        if (release?.status === 'SUCCEEDED') {
+          details = flags.promote
+            ? await ok('agentbase.hosted_web', {
+                action: 'promote',
+                appId,
+                releaseId,
+                expectedVersion: status.version,
+              })
+            : release;
+          break;
+        }
+        if (['FAILED', 'CANCELLED'].includes(release?.status)) {
+          const output = await scopedCall('agentbase.hosted_web', {
+            action: 'logs',
+            appId,
+            releaseId,
+            kind: 'build',
+          });
+          if (!output.isError && typeof output.body?.log === 'string')
+            log(output.body.log.slice(-12_000));
+          throw new ImportError(
+            'The web build did not succeed.',
+            'Review its build logs and retry the deployment.',
+          );
+        }
+        if (elapsed >= timeoutMs)
+          throw new ImportError(
+            'The web build is still running.',
+            'Use --web=status to check its progress.',
+          );
+        await sleep(pollMs);
+        elapsed += pollMs;
+      }
+    }
     log(JSON.stringify(details, null, 2));
     return { published: [], details };
   }
@@ -903,6 +969,11 @@ export async function runImport({
     if (flags['mcp-access']) {
       if (mcpListingIds !== undefined) details = await setMcpAccess(importId);
       else details = await getMcpAccess(importId);
+      for (const warning of details?.behaviorWarnings ?? []) {
+        log(
+          `Review tool behavior in Studio → MCP Servers: ${warning.server} · ${warning.tool}. Calls can be held until the behavior is reviewed.`,
+        );
+      }
     }
     if (flags.deployments)
       details = await ok('agentbase.list_agent_import_deployments', { importId });
@@ -1127,6 +1198,7 @@ export async function signIn({
   clientId = SIGN_IN_CLIENT,
   open = true,
   log = console.log,
+  onRefreshToken = /** @type {(token: string) => void} */ (() => {}),
 }) {
   const authorizeUrl = authorizeUrlFrom(tokenUrl);
   if (!authorizeUrl) {
@@ -1218,6 +1290,7 @@ export async function signIn({
       'This AgentBase may not offer personal sign-in for coding tools yet. Use the Studio import instead.',
     );
   }
+  if (typeof json.refresh_token === 'string') onRefreshToken(json.refresh_token);
   return json.access_token;
 }
 
@@ -1256,9 +1329,130 @@ export function repositoryState(root, run = git) {
   return { repoUrl, branch: run(root, 'rev-parse', '--abbrev-ref', 'HEAD'), dirty, unpushed };
 }
 
+function sessionDirectory(root, create = false) {
+  const state = join(root, '.precast');
+  const directory = join(state, 'run');
+  for (const path of [state, directory]) {
+    let stat;
+    try {
+      if (!existsSync(path) && create) mkdirSync(path, { recursive: true, mode: 0o700 });
+      stat = lstatSync(path);
+    } catch {
+      return null;
+    }
+    if (
+      !stat.isDirectory() ||
+      (process.getuid && stat.uid !== process.getuid()) ||
+      stat.mode & 0o022
+    )
+      return null;
+  }
+  return directory;
+}
+
+function unexpiredToken(token) {
+  if (typeof token !== 'string') return false;
+  try {
+    const { exp } = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8'));
+    return Number.isFinite(exp) && exp * 1000 > Date.now() + 30_000;
+  } catch {
+    return false;
+  }
+}
+
+export async function signInForWorkspace(root, options, authenticate = signIn) {
+  const directory = sessionDirectory(root, true);
+  if (!directory) return authenticate(options);
+  const key = createHash('sha256')
+    .update(JSON.stringify([options.tokenUrl, options.clientId]))
+    .digest('hex');
+  const file = join(directory, `agentbase-session-${key}`);
+  let refreshToken;
+  try {
+    const fd = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+    try {
+      const stat = fstatSync(fd);
+      if (
+        stat.isFile() &&
+        stat.size <= 64_000 &&
+        !(stat.mode & 0o077) &&
+        (!process.getuid || stat.uid === process.getuid())
+      ) {
+        const session = JSON.parse(readFileSync(fd, 'utf8'));
+        if (unexpiredToken(session.token)) return session.token;
+        if (typeof session.refreshToken === 'string') refreshToken = session.refreshToken;
+      }
+    } finally {
+      closeSync(fd);
+    }
+  } catch {
+    // A missing, unreadable or untrusted cache always falls back to sign-in.
+  }
+  let token;
+  if (refreshToken) {
+    try {
+      const response = await fetch(options.tokenUrl, {
+        method: 'POST',
+        redirect: 'error',
+        signal: AbortSignal.timeout(5_000),
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          grant_type: 'refresh_token',
+          client_id: options.clientId,
+          refresh_token: refreshToken,
+        }),
+      });
+      if (response.ok) {
+        const session = await response.json();
+        if (unexpiredToken(session.access_token)) {
+          token = session.access_token;
+          if (typeof session.refresh_token === 'string') refreshToken = session.refresh_token;
+        }
+      }
+    } catch {
+      // A refresh is optional. Browser sign-in still works when the cache is stale.
+    }
+  }
+  if (!token) {
+    refreshToken = undefined;
+    token = await authenticate({
+      ...options,
+      onRefreshToken: (value) => {
+        refreshToken = value;
+      },
+    });
+  }
+  if (unexpiredToken(token)) {
+    const pending = `${file}-${randomBytes(8).toString('hex')}.tmp`;
+    try {
+      writeFileSync(pending, JSON.stringify({ token, refreshToken }), { flag: 'wx', mode: 0o600 });
+      renameSync(pending, file);
+    } catch {
+      // Read-only or concurrently removed workspace state does not block this run.
+      try {
+        rmSync(pending, { force: true });
+      } catch {
+        /* Cache cleanup is best effort. */
+      }
+    }
+  }
+  return token;
+}
+
 async function main() {
   const root = fileURLToPath(new URL('..', import.meta.url));
   const flags = parseFlags(process.argv.slice(2));
+  if (flags['sign-out'] === true) {
+    const directory = sessionDirectory(root);
+    if (directory) {
+      for (const entry of readdirSync(directory)) {
+        if (/^agentbase-session-[a-f0-9]{64}$/.test(entry))
+          rmSync(join(directory, entry), { force: true });
+      }
+    }
+    console.log('Cleared this workspace’s AgentBase sign-in cache.');
+    return;
+  }
   if (flags.help) {
     console.log(`Usage: pnpm agentbase:import [options]
 
@@ -1296,7 +1490,7 @@ Operate an AgentBase web app on DEV or LOCAL:
   --web=inspect --web-id=<app-id> [--ref=<branch|tag|sha>]
   --web=rename --web-id=<app-id> --web-name=<name>
   --web=deploy --web-id=<app-id> --web-release=<new-uuid> --expect-commit=<full-sha>
-    --environment=Preview|Production --web-variable-groups=<id,id>
+    --environment=Preview|Production --web-variable-groups=<id,id> [--wait|--promote]
   --web=enable-deploy-on-push --web-id=<app-id> --ref=<branch>
     --environment=Preview|Production [--web-variable-groups=<id,id>]
   --web=disable-deploy-on-push --web-id=<app-id>
@@ -1307,6 +1501,7 @@ Operate an AgentBase web app on DEV or LOCAL:
   --web=add-domain|verify-domain|remove-domain --web-id=<app-id> --web-hostname=<hostname>
     Available only when --web=status reports customDomainsEnabled.
 
+  --sign-out  Clear cached personal sign-in for this workspace.
   --no-open   Print the browser sign-in link instead of opening it.
   --help      Show this help without signing in.`);
     return;
@@ -1348,7 +1543,7 @@ Operate an AgentBase web app on DEV or LOCAL:
     }
     const apiUrl = secureAgentBaseUrl(api);
     const tokenUrl = secureAgentBaseUrl(issuer);
-    const token = await signIn({
+    const token = await signInForWorkspace(root, {
       tokenUrl,
       clientId: env.AGENTBASE_MCP_CLIENT_ID || SIGN_IN_CLIENT,
       open: !flags['no-open'],
@@ -1484,7 +1679,7 @@ Operate an AgentBase web app on DEV or LOCAL:
     }
   }
 
-  const token = await signIn({
+  const token = await signInForWorkspace(root, {
     tokenUrl: env.AGENTBASE_TOKEN_URL,
     clientId: env.AGENTBASE_MCP_CLIENT_ID || SIGN_IN_CLIENT,
     open: !flags['no-open'],

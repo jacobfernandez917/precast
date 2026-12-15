@@ -114,7 +114,7 @@ export function inRayaConversation(): boolean {
   return !!proof.rayaUserDelegation && !!proof.agentbaseChain;
 }
 
-export const OUTSIDE_RAYA =
+const OUTSIDE_RAYA =
   'This works only in a signed-in Raya conversation. Slack and other channels do not pass attachments or Raya Computer access to the agent.';
 
 export function currentRayaScopeKey(): string {

@@ -232,6 +232,17 @@ Precast v0.15.1 adds build cancellation, unpublish, and custom domain removal to
 **v0.15.4** directs users to the managed app hostname when custom domains are paused.
 **v0.15.5** adds opt-in deploy on push for hosted web apps on compatible AgentBase installations.
 
+For a pushed production app release, add `--wait --promote` to `--web=deploy` to
+follow the exact build and publish it once ready. For Preview, use `--wait` alone.
+`pnpm agentbase:import --sign-out` clears saved sign-in for this checkout. Run
+`pnpm connect --check` to see which wallet funds the Application when AgentBase supports
+payer inspection, and run `pnpm agentbase:import --mcp-access` to check for tools that
+still need behaviour configured.
+
+For sign-in browser tests against a local preview, set `PRD_E2E_BASE_URL` to the same
+`http://localhost:<port>` origin used by Better Auth. Install the browser first with
+`pnpm -F @precast/web test:e2e:install`.
+
 ### 5. Update it
 
 The template declares the Imported profile of the [AgentBase Agent Manifest](https://agentbase-docs-dev.917v.dev/developers/agent-manifest) in `agentbase.import.json`.

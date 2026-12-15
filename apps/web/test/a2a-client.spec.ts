@@ -50,6 +50,20 @@ describe('callAgent — proxy mode (AgentBase)', () => {
     process.env[AGENT_URL_VAR] = 'https://agentbase.acme.dev/proxy/a2a/acme/example-agent-a1b2c3d4';
   });
 
+  it.each([
+    [403, 'perimeter_capability_review_required', 'held the call until an administrator reviews'],
+    [402, 'perimeter_credit_admission_blocked', 'account paying for this application'],
+    [403, 'perimeter_another_reason', 'AgentBase refused the call: Scope is paused.'],
+  ])('uses the AgentBase reason for HTTP %i %s', async (status, code, expected) => {
+    mockedGetToken.mockResolvedValue({ ok: true, accessToken: 'app-token' });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ code, message: ' Scope\n is paused. ' }, { status })),
+    );
+    const reply = await callAgent('example-agent', 'hello');
+    expect(reply).toMatchObject({ ok: false, status, error: expect.stringContaining(expected) });
+  });
+
   // AGENTDISC-1 changed this contract deliberately. An unset per-agent var is no
   // longer an error — it is the NORMAL case, and the URL is discovered. What
   // must still hold is the guard rail underneath it: with nothing configured to

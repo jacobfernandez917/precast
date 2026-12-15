@@ -1,7 +1,14 @@
-import { defineConfig, devices } from '@playwright/test';
+import { existsSync } from 'node:fs';
+import { chromium, defineConfig, devices } from '@playwright/test';
+
+if (!process.argv.includes('--list') && !existsSync(chromium.executablePath())) {
+  throw new Error('Playwright Chromium is missing. Run pnpm -F @precast/web test:e2e:install.');
+}
 
 const PORT = Number(process.env.E2E_PORT ?? 45001);
-const HOST = process.env.E2E_HOST ?? '127.0.0.1';
+const HOST = process.env.E2E_HOST ?? 'localhost';
+// Better Auth compares the browser's Origin with BETTER_AUTH_URL. A preview
+// configured for localhost must be tested at localhost, including its port.
 const baseURL = process.env.PRD_E2E_BASE_URL ?? `http://${HOST}:${PORT}`;
 
 // Autonomous UI tests: Playwright builds and boots the Next dev server itself,

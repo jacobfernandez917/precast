@@ -91,7 +91,7 @@
     pointer-events: none;
   }
 
-  :where(.precast-composer .ProseMirror ul, .precast-composer .ProseMirror ol) {
+  :where(.precast-composer .ProseMirror :is(ul, ol)) {
     padding-inline-start: var(--spacing-6);
   }
 

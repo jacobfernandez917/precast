@@ -120,6 +120,9 @@ manually or broaden it to a wildcard; omitting it preserves the strict default r
 
 ## 8. Session Log
 
+- **2026-12-15 · T-636** — Corrected hosted deployment feedback, preflight checks, and
+  bootstrap rewriting of fixed protocol identifiers. Added an on-demand generated-project check.
+
 Add the derived project's own entries as work proceeds. Precast maintainer sessions are recorded outside this template.
 
 Template capability: connected setup now checks exact project access before clone; failures

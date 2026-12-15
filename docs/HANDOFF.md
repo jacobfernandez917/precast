@@ -12,6 +12,10 @@
 
 ## 1. Current state (overwrite on each handoff)
 
+T-636 adds workspace sign-in reuse, publish-and-wait, payer and tool preflight,
+structured proxy refusals and approval links. Use the manual **Verify a fresh scaffold**
+workflow to reproduce the disposable bootstrap checks.
+
 The hosted Scaffold Builder can collect setup choices in Slack and build on the linked
 member's Computer once they review and approve the saved request in Versa. See
 [Build from Slack](INTEGRATION_AGENTBASE.md#build-from-slack) for environment requirements.

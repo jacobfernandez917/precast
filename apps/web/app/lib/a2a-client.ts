@@ -443,6 +443,24 @@ const HTTP_HINT: Record<number, string> = {
   429: 'too many requests; try again shortly',
 };
 
+const PerimeterRefusal = z.object({
+  code: z.string().regex(/^perimeter_[a-z0-9_]+$/),
+  message: z.string(),
+});
+
+function perimeterMessage(body: unknown): string | undefined {
+  const refusal = PerimeterRefusal.safeParse(body);
+  if (!refusal.success) return undefined;
+  switch (refusal.data.code) {
+    case 'perimeter_capability_review_required':
+      return 'AgentBase held the call until an administrator reviews this capability.';
+    case 'perimeter_credit_admission_blocked':
+      return 'The account paying for this application is out of credit. Top up its wallet and try again.';
+    default:
+      return `AgentBase refused the call: ${refusal.data.message.replace(/\s+/g, ' ').trim().slice(0, 300)}`;
+  }
+}
+
 function normalize(outcome: RpcOutcome, via: A2aTransport, endpoint: string): AgentReply {
   if (outcome.kind === 'network') {
     return outcome.timedOut
@@ -461,12 +479,13 @@ function normalize(outcome: RpcOutcome, via: A2aTransport, endpoint: string): Ag
       },
       'A2A ← HTTP error',
     );
+    const reason = outcome.kind === 'json' ? perimeterMessage(outcome.body) : undefined;
     const hint =
       HTTP_HINT[outcome.status] ?? (outcome.status >= 500 ? 'the agent service failed' : '');
     return failure(
       via,
       outcome.status,
-      `The agent call failed (HTTP ${outcome.status}${hint ? `: ${hint}` : ''}).`,
+      reason ?? `The agent call failed (HTTP ${outcome.status}${hint ? `: ${hint}` : ''}).`,
       outcome.kind === 'json' ? outcome.body : null,
     );
   }

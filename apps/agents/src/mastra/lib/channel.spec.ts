@@ -1,3 +1,4 @@
+import { PROJECT_NAME } from '@precast/shared';
 import { Agent } from '@mastra/core/agent';
 import { describe, expect, it } from 'vitest';
 import { createAuthMiddleware } from '../middleware/auth';
@@ -149,7 +150,8 @@ describe('AGT-064 · the Scaffold Builder in Slack', () => {
     );
     expect(inSlack).toContain('set requestSlackApproval');
     expect(inSlack).toContain('Only mention that limit if the user refers to an attachment');
-    expect(inSlack).toContain('Do not call scaffold-precast-project or read-precast-prd in Slack');
+    const bypass = `Do not call scaffold-${PROJECT_NAME}-project or read-${PROJECT_NAME}-prd in Slack`;
+    expect(inSlack).toContain(bypass);
     expect(inSlack.indexOf('This conversation is in Slack')).toBeLessThan(
       inSlack.indexOf('set requestSlackApproval'),
     );

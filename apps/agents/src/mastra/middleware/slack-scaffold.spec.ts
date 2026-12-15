@@ -1,3 +1,4 @@
+import { PROJECT_NAME } from '@precast/shared';
 import { noopObserve } from '@mastra/core/tools';
 import { describe, expect, it, vi } from 'vitest';
 import { runWithRequestContext } from '../lib/request-context';
@@ -89,7 +90,8 @@ describe('Slack scaffold continuation', () => {
     expect(build).toHaveBeenCalledWith(choices);
     expect(next).not.toHaveBeenCalled();
     const body = await ctx.res.json();
-    expect(body.result.parts[0].text).toBe('precast-slack-result:v1:{"state":"succeeded"}');
+    const succeeded = `${PROJECT_NAME}-slack-result:v1:{"state":"succeeded"}`;
+    expect(body.result.parts[0].text).toBe(succeeded);
   });
 
   it('rejects continuation without delegation and cannot run malformed or Slack-inaccessible PRD input', async () => {

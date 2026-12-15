@@ -1,7 +1,10 @@
+import { PinoLogger } from '@mastra/loggers';
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
 import type { LanguageModelV4 } from '@ai-sdk/provider';
 import { createHash } from 'node:crypto';
 import { AGENTBASE_CHAIN_HEADER, currentAgentBaseProof } from './request-context';
+
+const gatewayLog = new PinoLogger({ name: 'agentbase-model' });
 
 /**
  * ABIMP-LLM — lets the org admin choose which LLM (and key) an IMPORTED
@@ -437,7 +440,19 @@ async function fetchModelGateway(
   if (agentbaseChain) headers.set(AGENTBASE_CHAIN_HEADER, agentbaseChain);
   else headers.delete(AGENTBASE_CHAIN_HEADER);
   // Redirects must not forward agent credentials or signed run context to another origin.
-  return fetch(input, { ...init, headers, redirect: 'error' });
+  const response = await fetch(input, { ...init, headers, redirect: 'error' });
+  if (!response.ok) {
+    const body: unknown = await response
+      .clone()
+      .json()
+      .catch(() => null);
+    const code = body && typeof body === 'object' && 'code' in body ? body.code : null;
+    gatewayLog.warn('AgentBase model gateway refused the request', {
+      status: response.status,
+      ...(typeof code === 'string' && /^[a-z][a-z0-9_]{0,79}$/.test(code) ? { code } : {}),
+    });
+  }
+  return response;
 }
 
 /**

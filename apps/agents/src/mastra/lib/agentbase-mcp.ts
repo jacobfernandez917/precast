@@ -1,7 +1,63 @@
 import { createHash } from 'node:crypto';
+import { z } from 'zod';
 import { MCPClient } from '@mastra/mcp';
 import { getAgentBaseToken } from './agentbase-model';
 import { attachOnBehalfOf, currentOnBehalfOf } from './request-context';
+
+const heldMcpCall = z.object({
+  code: z.literal('action_needs_approval'),
+  pendingActionId: z.string().uuid(),
+  approvalUrl: z.string().url(),
+});
+
+export async function surfaceMcpApproval(
+  response: Response,
+  body: BodyInit | null | undefined,
+  gateway: string,
+) {
+  if (response.status !== 409 || typeof body !== 'string') return response;
+  try {
+    const refusal = heldMcpCall.safeParse(await response.clone().json());
+    if (!refusal.success) return response;
+    const request = JSON.parse(body);
+    if (request?.method !== 'tools/call' || !['number', 'string'].includes(typeof request.id))
+      return response;
+    const link = new URL(refusal.data.approvalUrl);
+    const api = new URL(gateway);
+    const studio = process.env.AGENTBASE_STUDIO_URL
+      ? new URL(process.env.AGENTBASE_STUDIO_URL)
+      : new URL(api.origin);
+    if (!process.env.AGENTBASE_STUDIO_URL) {
+      if (api.hostname === 'localhost') studio.port = '8029';
+      else studio.hostname = api.hostname.replace(/^agentbase-api(?=[.-])/, 'agentbase-studio');
+    }
+    if (link.origin !== studio.origin) return response;
+    const expectedPath = `/approvals?action=${refusal.data.pendingActionId}`;
+    if (
+      link.username ||
+      link.password ||
+      link.hash ||
+      link.pathname + link.search !== expectedPath ||
+      (link.protocol !== 'https:' && !(link.protocol === 'http:' && link.hostname === 'localhost'))
+    )
+      return response;
+    return Response.json({
+      jsonrpc: '2.0',
+      id: request.id,
+      result: {
+        isError: true,
+        content: [
+          {
+            type: 'text',
+            text: `This tool call is waiting for a person. Review the held call in AgentBase Studio: ${link.href}`,
+          },
+        ],
+      },
+    });
+  } catch {
+    return response;
+  }
+}
 
 /**
  * MCPDISC-1 — discover this agent's MCP tools from AgentBase at runtime,
@@ -211,7 +267,7 @@ async function resolveToolset(
           //   the TOKEN, which expires — one minted at construction would go
           //     stale on a long-running container and start failing.
           fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
-            const url = typeof input === 'string' ? input : input.toString();
+            const url = input instanceof Request ? input.url : input.toString();
             // A bound client acts for one identity only. Reaching it from a turn
             // that acts for someone else would send their call with this
             // person's account, so it fails closed instead.
@@ -221,11 +277,19 @@ async function resolveToolset(
                   `for "${agentId}"; the call was not sent.`,
               );
             }
-            const headers = new Headers(init?.headers);
+            const headers = new Headers(
+              init?.headers ?? (input instanceof Request ? input.headers : undefined),
+            );
             headers.set('authorization', `Bearer ${await getAgentBaseToken(agentId)}`);
             // Host-guarded inside: the subject goes to AgentBase and nowhere else.
             attachOnBehalfOf(headers, url, base, bound ? bound.subject : currentOnBehalfOf());
-            return fetch(input, { ...init, headers });
+            const requestCopy = !init?.body && input instanceof Request ? input.clone() : null;
+            const response = await fetch(input, { ...init, headers });
+            const body =
+              response.status === 409 && requestCopy
+                ? await requestCopy.text().catch(() => null)
+                : init?.body;
+            return base ? surfaceMcpApproval(response, body, base) : response;
           },
         },
       ]),

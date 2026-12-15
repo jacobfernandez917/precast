@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:http';
@@ -17,8 +17,101 @@ import {
   repositoryState,
   runImport,
   setupApplication,
+  signInForWorkspace,
   signInUrl,
 } from '../../../scripts/agentbase-import.mjs';
+
+it('reuses only the current workspace and issuer’s live personal sign-in', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'import-session-'));
+  const token = `header.${Buffer.from(JSON.stringify({ exp: Date.now() / 1000 + 600 })).toString('base64url')}.signature`;
+  let count = 0;
+  const authenticate = async () => {
+    count += 1;
+    return token;
+  };
+  const first = { tokenUrl: 'https://login.example.test/token', clientId: 'agentbase-mcp' };
+  try {
+    expect(await signInForWorkspace(root, first, authenticate)).toBe(token);
+    expect(await signInForWorkspace(root, first, authenticate)).toBe(token);
+    expect(count).toBe(1);
+    const cache = join(root, '.precast', 'run');
+    expect(statSync(join(cache, readdirSync(cache)[0]!)).mode & 0o777).toBe(0o600);
+    await signInForWorkspace(root, { ...first, clientId: 'different-client' }, authenticate);
+    expect(count).toBe(2);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+describe('managed web deploy and wait', () => {
+  const flags = {
+    web: 'deploy',
+    'web-id': 'test-app',
+    'web-release': 'test-release',
+    'expect-commit': 'a'.repeat(40),
+    environment: 'Production',
+  };
+  const organization = { organizationId: 'test-org', name: 'Test organization' };
+
+  it('promotes only the requested successful release with the current version', async () => {
+    const actions: unknown[] = [];
+    let polls = 0;
+    const result = await runImport({
+      repoUrl: 'https://github.example.test/org/project',
+      flags: { ...flags, promote: true },
+      sleep: async () => {},
+      call: async (
+        name: string,
+        args: { action: string; releaseId?: string; expectedVersion?: number },
+      ) => {
+        if (name === 'agentbase.whoami') return { body: { kind: 'person', organization } };
+        actions.push(args.action);
+        if (args.action === 'status')
+          return {
+            body: {
+              version: 7,
+              releases: [
+                { id: 'previous-release', status: 'SUCCEEDED' },
+                { id: 'test-release', status: ++polls === 1 ? 'BUILDING' : 'SUCCEEDED' },
+              ],
+            },
+          };
+        if (args.action === 'promote') {
+          expect(args).toMatchObject({ releaseId: 'test-release', expectedVersion: 7 });
+          return { body: { activeReleaseId: 'test-release' } };
+        }
+        return { body: { status: 'QUEUED' } };
+      },
+    });
+    expect(actions).toEqual(['deploy', 'status', 'status', 'promote']);
+    expect(result.details).toEqual({ activeReleaseId: 'test-release' });
+  });
+
+  it('reports the requested build’s log and quits after a failure', async () => {
+    const output: string[] = [];
+    const actions: string[] = [];
+    await expect(
+      runImport({
+        repoUrl: 'https://github.example.test/org/project',
+        flags: { ...flags, wait: true },
+        log: (line) => output.push(line),
+        call: async (name: string, args: { action: string; releaseId?: string; kind?: string }) => {
+          if (name === 'agentbase.whoami') return { body: { kind: 'person', organization } };
+          actions.push(args.action);
+          if (args.action === 'status')
+            return { body: { releases: [{ id: 'test-release', status: 'FAILED' }] } };
+          if (args.action === 'logs') {
+            expect(args).toMatchObject({ releaseId: 'test-release', kind: 'build' });
+            return { body: { log: 'Build failed during compilation.' } };
+          }
+          return { body: { status: 'QUEUED' } };
+        },
+      }),
+    ).rejects.toThrow('The web build did not succeed.');
+    expect(actions).toEqual(['deploy', 'status', 'logs']);
+    expect(output).toContain('Build failed during compilation.');
+  });
+});
 
 /**
  * APP-037: `pnpm agentbase:import` puts the project on AgentBase through AgentBase's own MCP
