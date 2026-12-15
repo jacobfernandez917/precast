@@ -104,7 +104,17 @@ says so** — silence means the entry is incomplete, not that there's nothing to
 
 ## 4. Releases
 
-## Unreleased — Hosted routing and upgrade compatibility
+## v0.15.8 — Private AgentBase Application subscriptions (2026-12-15)
+
+**Upgrade.** Run `pnpm precast:update --ref=v0.15.8` to review the update. Run it again with
+`--apply` to install the managed changes. Review any changes to project-owned files separately.
+
+**Connect an existing Only me agent.** Sign in as the agent's creator and run
+`pnpm agentbase:import --resume --subscribe-private --application=<application-slug>`. This waits
+for the private listing, subscribes the selected developer-owned Application, and verifies
+active access without rebuilding. For a new private deployment use
+`--scope=private --application=<application-slug>`. To finish the build without subscribing, use
+`--no-publish`.
 
 ### Projects with separate environment files
 
