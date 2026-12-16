@@ -4,6 +4,7 @@ import type { NextConfig } from 'next';
 // The pnpm workspace root (two levels up from apps/web). Turbopack needs this
 // spelled out in a monorepo, and output-file tracing uses it to find deps.
 const workspaceRoot = path.join(import.meta.dirname, '..', '..');
+const AGENTBASE_STUDIO_ORIGIN = 'https://agentbase-studio.917v.ai';
 
 function approvedFrameAncestor(value: string | undefined): string | null {
   if (!value?.trim()) return null;
@@ -12,6 +13,7 @@ function approvedFrameAncestor(value: string | undefined): string | null {
     url.protocol !== 'https:' ||
     url.username ||
     url.password ||
+    url.hostname.includes('*') ||
     url.pathname !== '/' ||
     url.search ||
     url.hash
@@ -22,19 +24,18 @@ function approvedFrameAncestor(value: string | undefined): string | null {
 
 /**
  * Sent with every response. No script-src policy: Next and StyleX inject inline
- * code, and a nonce-based policy is a project of its own. Normal deployments
- * cannot be framed. A connected scaffold preview can name one operator-approved
- * Raya HTTPS origin; X-Frame-Options is omitted only then because it cannot
- * express an exact cross-origin allowlist.
+ * code, and a nonce-based policy is a project of its own. The allowlist includes
+ * AgentBase Studio and, for connected previews, one operator-approved Raya origin.
  */
 export function securityHeadersFor(previewFrameAncestor?: string) {
-  const ancestor = approvedFrameAncestor(previewFrameAncestor);
+  const ancestors = new Set([AGENTBASE_STUDIO_ORIGIN]);
+  const previewAncestor = approvedFrameAncestor(previewFrameAncestor);
+  if (previewAncestor) ancestors.add(previewAncestor);
   return [
     {
       key: 'Content-Security-Policy',
-      value: `frame-ancestors ${ancestor ?? "'none'"}; base-uri 'self'; form-action 'self'; object-src 'none'`,
+      value: `frame-ancestors ${[...ancestors].join(' ')}; base-uri 'self'; form-action 'self'; object-src 'none'`,
     },
-    ...(ancestor ? [] : [{ key: 'X-Frame-Options', value: 'DENY' }]),
     { key: 'X-Content-Type-Options', value: 'nosniff' },
     { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
     { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },

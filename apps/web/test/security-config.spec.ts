@@ -7,21 +7,23 @@ const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 
 /** WEB-025: every response carries the security headers, and no X-Powered-By. */
 describe('security headers', () => {
-  it('forbid framing and sniffing, and drop the framework banner', async () => {
-    const byKey = Object.fromEntries(SECURITY_HEADERS.map((h) => [h.key, h.value]));
-    expect(byKey['Content-Security-Policy']).toContain("frame-ancestors 'none'");
-    expect(byKey['X-Frame-Options']).toBe('DENY');
+  it('allows only AgentBase Studio by default, protects against sniffing, and drops the banner', async () => {
+    const byKey = Object.fromEntries(securityHeadersFor().map((h) => [h.key, h.value]));
+    expect(byKey['Content-Security-Policy']).toBe(
+      "frame-ancestors https://agentbase-studio.917v.ai; base-uri 'self'; form-action 'self'; object-src 'none'",
+    );
+    expect(byKey['X-Frame-Options']).toBeUndefined();
     expect(byKey['X-Content-Type-Options']).toBe('nosniff');
     expect(nextConfig.poweredByHeader).toBe(false);
     expect(await nextConfig.headers!()).toEqual([{ source: '/:path*', headers: SECURITY_HEADERS }]);
   });
 
-  it('allows only one exact approved HTTPS preview parent and otherwise stays fail-closed', () => {
+  it('adds one exact approved HTTPS preview parent alongside Studio', () => {
     const headers = Object.fromEntries(
       securityHeadersFor('https://raya-local.917v.dev').map((header) => [header.key, header.value]),
     );
     expect(headers['Content-Security-Policy']).toContain(
-      'frame-ancestors https://raya-local.917v.dev',
+      'frame-ancestors https://agentbase-studio.917v.ai https://raya-local.917v.dev;',
     );
     expect(headers['X-Frame-Options']).toBeUndefined();
     expect(() => securityHeadersFor('http://raya-local.917v.dev')).toThrow(
@@ -30,6 +32,7 @@ describe('security headers', () => {
     expect(() => securityHeadersFor('https://raya-local.917v.dev/computer')).toThrow(
       'one exact HTTPS origin',
     );
+    expect(() => securityHeadersFor('https://*.917v.dev')).toThrow('one exact HTTPS origin');
   });
 
   it('loads the sealed project environment while producing the web bundle', () => {

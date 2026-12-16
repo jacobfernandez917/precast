@@ -58,8 +58,9 @@ For a project built from a PRD, it then tries the app once: it signs up a throwa
 check account stays in the project. If any step fails, the link is not handed over.
 When the saved project credential names the exact Raya HTTPS origin, that build can also appear
 inside Raya's toggleable Preview pane. The production web build reads that sealed project
-environment before generating its response headers. Builds without that credential remain non-embeddable;
-HTTP, path-bearing and otherwise malformed origins are rejected before setup.
+environment before generating its response headers. New Precast web apps allow inline previews
+in AgentBase PROD Studio by default. The credential adds one exact HTTPS Raya origin. HTTP,
+wildcard and path-bearing origins are rejected.
 The public app keeps sign-in; stopping the Computer, handing back owner control or expiry
 ends the preview. You can explicitly request a private build. Deferring either connection
 currently defers both connections and the public preview. Connected previews support public sign-up and authenticated Gemini conversations.

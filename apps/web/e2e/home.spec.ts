@@ -67,8 +67,10 @@ test.describe('home page', () => {
   test('sends the security headers and no framework banner', async ({ request }) => {
     const res = await request.get('/');
     const headers = res.headers();
-    expect(headers['content-security-policy']).toContain("frame-ancestors 'none'");
-    expect(headers['x-frame-options']).toBe('DENY');
+    expect(headers['content-security-policy']).toContain(
+      'frame-ancestors https://agentbase-studio.917v.ai',
+    );
+    expect(headers['x-frame-options']).toBeUndefined();
     expect(headers['x-content-type-options']).toBe('nosniff');
     expect(headers['x-powered-by']).toBeUndefined();
   });

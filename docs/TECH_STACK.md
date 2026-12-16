@@ -31,10 +31,10 @@ automatically after conversational setup; explicit private builds can opt out. I
 with each scaffold's lockfile and starts only with saved owner approval and enabled gates. The app remains bound to
 loopback and uses the existing managed Postgres, Better Auth, Gemini gateway and production
 bundles. The scoped service credential may name one exact HTTPS Raya origin for the development
-preview: that build emits a matching CSP `frame-ancestors` value and omits the incompatible
-`X-Frame-Options` header so Raya can embed it. The production web build loads the sealed root
-environment before Next generates those headers. Without that approved origin, derived apps retain
-`frame-ancestors 'none'` and `X-Frame-Options: DENY`. The separate saved preview approval and API/builder flags are mandatory. No new
+preview. Next generates the CSP `frame-ancestors` allowlist at build time. It includes
+`https://agentbase-studio.917v.ai` and adds the approved Raya origin when present. CSP controls
+framing without a legacy `X-Frame-Options` header. The production build reads the sealed root
+environment. Raya preview approval and the API and builder flags are still required. No new
 remote repository, database service or signed Computer image is introduced.
 
 **Public Computer preview (2026-11-13):** the existing web A2A route can return

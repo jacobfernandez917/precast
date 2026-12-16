@@ -22,6 +22,9 @@ member's Computer once they review and approve the saved request in Versa. See
 
 New web layouts start with an Astryx template review and use the selected APC theme.
 
+New web apps allow inline previews in AgentBase PROD Studio. Connected Raya previews can add
+one approved HTTPS origin. See the security header configuration in `apps/web/next.config.ts`.
+
 T-342 routes a confirmed conversational product brief through the existing guarded PRD materializer. PDF builds retain the original attachment source. An explicitly chosen numeric total follows the filtered records.
 
 Precast v0.14.0 packages the scaffold's T-536 hosted lifecycle commands.

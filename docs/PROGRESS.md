@@ -13,7 +13,7 @@ See the release ledger for upgrading from an earlier scaffold.
 The hosted Builder supports Slack setup and a signed-in Versa approval for the saved build.
 
 The template now supports a credential-gated development preview inside Raya. Only one exact
-approved HTTPS parent origin is emitted into a connected build; the default remains unframeable.
+approved HTTPS Raya origin can be added to the default AgentBase PROD Studio framing allowlist.
 Connected scaffolds also preflight the approved setup descriptor before creating project files.
 
 The baseline chat renders untrusted agent Markdown through Astryx and composes rich messages with
@@ -116,7 +116,7 @@ semantic GFM rendering, safe external links and inert raw HTML in autonomous bro
 Use the assigned app ports and approved remote services. Keep credentials in the private environment; publish no customer endpoints, account identifiers or preview reservations here.
 
 `PRECAST_PREVIEW_FRAME_ANCESTOR` is generated only from the saved setup credential. Do not add it
-manually or broaden it to a wildcard; omitting it preserves the strict default response headers.
+manually or broaden it to a wildcard. Omitting it leaves only AgentBase PROD Studio in the framing allowlist.
 
 ## 8. Session Log
 
