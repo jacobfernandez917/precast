@@ -121,4 +121,12 @@ if [ -z "$SKIP_LINT_STAGED" ] && [ -x node_modules/.bin/lint-staged ]; then
   node_modules/.bin/lint-staged || exit 1
 fi
 
+if git diff --cached --name-only -- docs/public apps/web/content/docs | grep -q .; then
+  node scripts/docs-sync.mjs --content-only
+  git diff --quiet -- docs/public apps/web/content/docs || {
+    printf '%s\n' 'Stage the public sources and generated documentation together.'
+    exit 1
+  }
+fi
+
 exit 0

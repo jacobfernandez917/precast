@@ -182,6 +182,12 @@ pnpm stop           # stop both
 
 Two checks once it is up: `pnpm verify:poc` (typecheck) and `pnpm smoke:chat`, one chat turn through the running agents to the organisation's gateway and back.
 
+Every web scaffold has searchable Fumadocs at `/docs`. Write public guides from the PRD, SRS,
+design references and shipped code in `docs/public/`. Run `pnpm docs:generate`, commit the
+outputs and use `pnpm pr:create` to open the PR with the docs check. Run `pnpm test:ui` and use the
+browser review matrix for changed journeys. See [Public docs](docs/PUBLIC_DOCS.md) and
+[Browser QA](docs/BROWSER_QA.md).
+
 ### 4. Put it on AgentBase
 
 AgentBase clones the repository, builds `apps/agents`, hosts the container and lists each agent in the registry; nothing to operate. First the project has to be on GitHub:

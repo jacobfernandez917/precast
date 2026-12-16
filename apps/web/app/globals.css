@@ -27,6 +27,8 @@
 @import './theme/apc-themes.css';
 /* Maps Tailwind theme vars (text-primary, bg-surface, …) to Astryx tokens. */
 @import '@astryxdesign/core/tailwind-theme.css';
+@import 'fumadocs-ui/css/neutral.css';
+@import 'fumadocs-ui/css/preset.css';
 
 /*
  * Typographic wrapping — no orphaned final words, anywhere.

@@ -1,5 +1,6 @@
 import path from 'node:path';
 import type { NextConfig } from 'next';
+import { createMDX } from 'fumadocs-mdx/next';
 
 // The pnpm workspace root (two levels up from apps/web). Turbopack needs this
 // spelled out in a monorepo, and output-file tracing uses it to find deps.
@@ -67,4 +68,6 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default createMDX({ macro: { include: ['**/app/docs/source.ts', 'app/docs/source.ts'] } })(
+  nextConfig,
+);

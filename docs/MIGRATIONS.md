@@ -12,6 +12,16 @@ For Precast's own version/library inventory see [TECH_STACK.md](TECH_STACK.md).
 
 ## 1. Why a ledger instead of `git merge`
 
+### Fumadocs and browser QA for existing apps
+
+For an existing derived app, merge the Precast Fumadocs dependencies and Next config wrapper,
+`apps/web/app/docs/`, `apps/web/app/api/docs/search/`, public navigation and docs scripts.
+Preserve any existing documentation routes and content by migrating them into `docs/public/`.
+Add the root `docs:generate`, `docs:check`, `pr:create` and `test:ui` commands, refresh the
+lockfile, then run the checks in [Public docs](PUBLIC_DOCS.md) and [Browser QA](BROWSER_QA.md).
+Adapt the chat resilience specs to your app's real controls and endpoints. New scaffolds get
+the baseline automatically.
+
 `pnpm bootstrap` deletes Precast's git history on purpose — a new project shouldn't inherit
 the boilerplate's commits. The cost is that a derived project has **no common ancestor** with
 upstream, so `git merge upstream/develop` isn't available.

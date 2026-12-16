@@ -1,5 +1,9 @@
 # TECH_STACK.md — Tech Inventory
 
+**Public documentation:** Fumadocs Core and UI 17.0.1, with MDX 16.1.4, run inside the existing
+Next.js web target. The docs route and search index share one curated content collection.
+`@axe-core/playwright` 4.14.1 adds accessibility assertions to the existing Chromium suite.
+
 **Setup preflight:** no new runtime dependency or platform route. A fixed, dependency-free Node
 program uses the existing Computer `command_run` and leased setup descriptor before clone.
 The scaffold tool's zod output is now a discriminated success/blocked/recovery-required union; the blocked result
@@ -175,6 +179,11 @@ lives in `src/mastra/` (`index.ts` instance, `agents/`, `tools/`). ESM, no decor
 | eslint                                                 | ^10        | Lint, from the shared root flat config                                                                              |
 | vitest                                                 | ^2         | Unit and fitness-guard specs in `apps/web/test/`                                                                    |
 | @playwright/test                                       | ^1         | Browser specs in `apps/web/e2e/` (`pnpm test:e2e`)                                                                  |
+| fumadocs-core                                          | ^17.0.1    | Typed documentation source and site search                                                                          |
+| fumadocs-ui                                            | ^17.0.1    | Documentation navigation, layout and MDX styling                                                                    |
+| fumadocs-mdx                                           | ^16.1.4    | Next.js MDX collection compiler                                                                                     |
+| @axe-core/playwright                                   | ^4.14.1    | Browser accessibility assertions                                                                                    |
+| @types/mdx                                             | ^2.0.14    | MDX component types                                                                                                 |
 | fast-check / mdast-util-from-markdown                  | ^4 / ^2    | Property tests (WEB-055, WEB-056); the parser reads the composer's Markdown back                                    |
 | @stryker-mutator/core / @stryker-mutator/vitest-runner | ^10        | `pnpm test:mutation` on agent context and the rate limit (opt-in)                                                   |
 

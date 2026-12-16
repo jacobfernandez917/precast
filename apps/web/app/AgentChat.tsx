@@ -169,6 +169,16 @@ export function AgentChat({
     setStreamingText('');
     const abort = new AbortController();
     activeRequest.current = abort;
+    let timedOut = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const abortIfSilent = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        timedOut = true;
+        abort.abort();
+      }, 45_000);
+    };
+    abortIfSilent();
     setError(null);
     try {
       const res = await fetch(`/api/a2a/${agentId}`, {
@@ -183,9 +193,11 @@ export function AgentChat({
       const response = await readChatResponse(
         res,
         (seconds) => {
+          abortIfSilent();
           if (gate.current.isCurrent(token)) setElapsedSeconds(seconds);
         },
         (text) => {
+          abortIfSilent();
           if (gate.current.isCurrent(token)) setStreamingText(text);
         },
       );
@@ -213,9 +225,14 @@ export function AgentChat({
       });
       return true;
     } catch {
-      if (gate.current.isCurrent(token)) setError('Could not reach the server. Try again.');
+      if (gate.current.isCurrent(token)) {
+        setError(
+          timedOut ? 'No reply arrived. Try again.' : 'Could not reach the server. Try again.',
+        );
+      }
       return false;
     } finally {
+      clearTimeout(timer);
       if (gate.current.isCurrent(token)) {
         setIsSending(false);
         setStreamingText('');

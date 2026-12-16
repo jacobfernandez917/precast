@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { Heading } from '@astryxdesign/core/Heading';
 import { Text } from '@astryxdesign/core/Text';
 import { HomeChat } from './HomeChat';
@@ -11,6 +12,9 @@ export default function Home() {
         <header className="flex flex-col gap-2">
           <Heading level={1}>{projectBrief.title}</Heading>
           <Text type="supporting">{projectBrief.mission}</Text>
+          <Link href="/docs" className="self-start text-sm underline underline-offset-4">
+            Documentation
+          </Link>
         </header>
         <PrdWorkspace brief={projectBrief} />
       </main>

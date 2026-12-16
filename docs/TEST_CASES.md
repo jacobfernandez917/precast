@@ -6,6 +6,12 @@
 
 ## Boilerplate Smoke Tests
 
+| ID          | Description                                                                                                                                       | Verification                              |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| DOCS-001    | Public navigation, search, mobile layout, accessibility, headers and unknown docs route.                                                          | `apps/web/e2e/docs.spec.ts`               |
+| DOCS-002    | Generation from reviewed public content, reference and code drift detection, and removal of retired output.                                       | `node --test scripts/docs-sync.test.mjs`  |
+| BROWSER-001 | Blank draft validation, slow replies, simulated model outages, offline recovery, missing and malformed replies and a request that never responds. | `apps/web/e2e/browser-resilience.spec.ts` |
+
 T-342 checks that conversational products stage the correct blueprint before service setup, a pending PDF retains priority, and numeric totals follow the filtered records.
 
 | ID        | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Status                                                                                                                                                                                             |

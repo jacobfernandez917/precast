@@ -1,5 +1,7 @@
 'use client';
 
+import Link from 'next/link';
+
 import { Button } from '@astryxdesign/core/Button';
 import { Heading } from '@astryxdesign/core/Heading';
 import { Text } from '@astryxdesign/core/Text';
@@ -18,7 +20,12 @@ export function HomeChat() {
     <>
       <header className="flex flex-wrap items-center justify-between gap-2 px-2 pb-3 sm:px-3">
         <Heading level={1}>Precast</Heading>
-        {data && <AccountBar email={data.user.email} compact />}
+        <div className="flex items-center gap-3">
+          <Link href="/docs" className="text-sm underline underline-offset-4">
+            Documentation
+          </Link>
+          {data && <AccountBar email={data.user.email} compact />}
+        </div>
       </header>
       {isPending ? (
         <div className="flex flex-1 items-center justify-center" role="status">

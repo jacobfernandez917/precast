@@ -82,12 +82,40 @@ export async function applyPrd(
     'docs/PRD_ACCEPTANCE.md': `# ${brief.title} — Acceptance\n\n${brief.acceptanceCriteria.map((criterion) => `- [ ] ${criterion}`).join('\n')}\n\nThese are acceptance requirements, not claims that a live test has passed.\n`,
     'packages/shared/src/project-brief.ts': `import type { PrdBlueprint } from './prd.js';\n\nexport const projectBrief: PrdBlueprint | null = ${JSON.stringify(brief, null, 2)};\n`,
   };
+  // Public help follows the generated workspace, while the complete source brief stays internal.
+  const docsSync = safe('scripts/docs-sync.mjs');
+  if (existsSync(docsSync)) {
+    files['docs/public/index.mdx'] = `---
+title: Getting started
+description: Sign in to browse and manage your workspace records.
+---
+
+[Open the workspace](/) and sign in. Choose a collection to browse or search its records,
+then use the create or edit form to save changes. If you use a team workspace, select it first
+so your records appear in the right place.
+
+See [Using the assistant](/docs/using-chat) for help with the records you choose to share.
+`;
+    files['docs/public/using-chat.mdx'] = `---
+title: Using the assistant
+description: Ask for help with information you share in the workspace.
+---
+
+Open the assistant and ask a question or paste the record details you want help with.
+The assistant works with what you send in the conversation. Review its suggestions before
+applying them to a record.
+
+If the connection drops or a reply fails, wait for the connection to return and try again.
+`;
+  }
   for (const relative of Object.keys(files)) safe(relative);
   writeFileSync(importManifestPath, JSON.stringify(manifest, null, 2) + '\n', { mode: 0o600 });
   for (const [relative, content] of Object.entries(files)) {
     mkdirSync(dirname(safe(relative)), { recursive: true });
     writeFileSync(safe(relative), content, { mode: 0o600 });
   }
+  if (existsSync(docsSync))
+    execFileSync(process.execPath, [docsSync], { cwd: root, stdio: 'pipe' });
   const receipt = {
     projectName,
     sourceName: input.sourceName,

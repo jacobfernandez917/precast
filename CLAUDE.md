@@ -184,6 +184,10 @@ HANDOFF.md is a snapshot; PROGRESS.md is the long-form ledger. On disagreement a
 
 ### 4.2 Testing — **MANDATORY**
 
+For web changes, use the [Browser QA matrix](docs/BROWSER_QA.md) and run `pnpm test:ui`.
+Update public guides from the references and code changes, run `pnpm docs:generate` and
+`pnpm docs:check`, and use `pnpm pr:create` to open pull requests.
+
 > **Every new build ships with its tests.** A feature, fix, or infra change is **not complete** until the test layers below are updated **in the same change set** as the code. "It builds" is not "it's tested."
 >
 > **One exception, by phase:** a **proof of concept** (§4.0) ships on the reduced bar in §4.2.1. Full coverage is owed at the hardening pass, before the work is called done.

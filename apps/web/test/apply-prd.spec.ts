@@ -107,6 +107,9 @@ describe('TOOL-018 bounded PRD materialization', () => {
   });
   it('writes the exact PRD, product configuration and feed-forward specs, then refuses to clobber the app', async () => {
     const { root, input } = fixture();
+    mkdirSync(join(root, 'scripts'));
+    cpSync(join(ROOT, 'scripts/docs-sync.mjs'), join(root, 'scripts/docs-sync.mjs'));
+    cpSync(join(ROOT, 'docs/public'), join(root, 'docs/public'), { recursive: true });
     const receipt = await applyPrd(root, 'action-desk', () => {});
     expect(readFileSync(join(root, 'docs/PRD.md'), 'utf8')).toBe(input.sourceText + '\n');
     expect(readFileSync(join(root, 'packages/shared/src/project-brief.ts'), 'utf8')).toContain(
@@ -114,6 +117,10 @@ describe('TOOL-018 bounded PRD materialization', () => {
     );
     for (const path of ['DATA_MODEL', 'AGENT_SPEC', 'DESIGN_SYSTEM', 'PRD_ACCEPTANCE'])
       expect(existsSync(join(root, 'docs', path + '.md'))).toBe(true);
+    const publicHome = readFileSync(join(root, 'apps/web/content/docs/index.mdx'), 'utf8');
+    expect(publicHome).toContain('browse or search');
+    expect(publicHome).not.toContain(input.sourceText);
+    expect(existsSync(join(root, 'docs/.site-sync.json'))).toBe(true);
     expect(receipt.sourceHash).toBe(input.sourceHash);
     await expect(applyPrd(root, 'action-desk', () => {})).rejects.toThrow(/already contains/);
   });
