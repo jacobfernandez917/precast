@@ -19,13 +19,21 @@ import {
  * fail in any way without breaking the request that asked.
  */
 const TABLES = Symbol.for('precast.web.authTablesReady');
-const KEYS = ['BETTER_AUTH_SECRET', 'DATABASE_URL', 'OIDC_ISSUER_URI', 'OIDC_CLIENT_ID'];
+const KEYS = [
+  'BETTER_AUTH_SECRET',
+  'DATABASE_URL',
+  'OIDC_ISSUER_URI',
+  'OIDC_CLIENT_ID',
+  'BETTER_AUTH_URL',
+  'AGENTBASE_WEB_URL',
+];
 let saved: Record<string, string | undefined>;
 
 beforeEach(() => {
   saved = Object.fromEntries(KEYS.map((k) => [k, process.env[k]]));
   for (const k of KEYS) delete process.env[k];
   delete (globalThis as Record<symbol, unknown>)[TABLES];
+  process.env.BETTER_AUTH_URL = 'https://app.test';
   getSession.mockReset();
 });
 
@@ -62,6 +70,7 @@ describe('signInStatus', () => {
   it('follows the startup flag shared with instrumentation.ts', () => {
     process.env.BETTER_AUTH_SECRET = 's';
     process.env.DATABASE_URL = 'postgresql://u:p@localhost:5432/app';
+    process.env.AGENTBASE_WEB_URL = 'https://app.test';
     expect(signInStatus()).toBe('starting');
     (globalThis as Record<symbol, unknown>)[TABLES] = true;
     expect(signInStatus()).toBe('ready');

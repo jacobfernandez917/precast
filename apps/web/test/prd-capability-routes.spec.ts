@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const state = vi.hoisted(() => ({
   brief: {
     capabilities: { collaboration: 'team', reminders: true, payments: 'test' },
@@ -41,9 +41,12 @@ const request = (path: string, body: unknown, origin = 'https://app.test') =>
   });
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.stubEnv('BETTER_AUTH_URL', 'https://app.test');
   state.resolve.mockResolvedValue(`workspace:${id}`);
   state.run.mockResolvedValue({ mode: 'test', charged: false, delivered: false });
 });
+afterEach(() => vi.unstubAllEnvs());
+
 describe('gated product workspaces and test workflows', () => {
   it('refuses viewer writes and cross-workspace access before scheduling any effect', async () => {
     state.resolve.mockRejectedValue(new PrdAccessError('Permission required.'));

@@ -377,3 +377,5 @@ tool emits exact choices only for complete, explicit Slack build requests. The a
 continuation passes the same choices to the existing scaffold executor without a second
 model turn. The executor is simulated. Missing delegation and malformed or unsupported
 PRD input cannot run the continuation.
+
+**Hosted app origin (ABP-645).** `app-origin.spec.ts` covers source priority, origin validation, localhost, and HTTP 503 readiness. `prd-records-route.spec.ts` rejects a forged Host and Origin pair. `agentbase-import.spec.ts` verifies public URL and OAuth callback output.

@@ -221,6 +221,8 @@ async function waitForHealth(app, spec, pid, timeoutMs) {
 
 /** What each sign-in state means, and what to do about it. */
 const SIGN_IN_REASONS = {
+  'missing-url': 'set BETTER_AUTH_URL to the local web address in .env.',
+  'invalid-url': 'BETTER_AUTH_URL must be an HTTP(S) origin without a path.',
   'missing-secret': 'BETTER_AUTH_SECRET is not set. Run pnpm poc again; it creates one.',
   'missing-database':
     'the project has no database. Run pnpm db:provision, or put a Postgres address in DATABASE_URL.',

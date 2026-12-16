@@ -104,6 +104,17 @@ says so** — silence means the entry is incomplete, not that there's nothing to
 
 ## 4. Releases
 
+### ABP-645 — Hosted web app origin
+
+Port `apps/web/app/lib/app-origin.ts` and the changes to Better Auth, instrumentation,
+the readiness route, and handlers that validate the request origin. Apply the CLI update to
+print the public URL and OAuth callbacks. Rebuild and redeploy. AgentBase already supplies
+the assigned hosted origin as a runtime `BETTER_AUTH_URL`, so existing projects can remove
+their manual value from the hosted Variables namespace after verifying sign-in.
+Keep an explicit origin for self-hosted production deployments without a platform-provided
+`AGENTBASE_WEB_URL`. Studio custom-domain changes currently leave the runtime origin on the
+managed hostname.
+
 ### T-636 — Hosted deployment and runtime feedback
 
 - Port the A2A refusal handling in `apps/web/app/lib/a2a-client.ts` into customized

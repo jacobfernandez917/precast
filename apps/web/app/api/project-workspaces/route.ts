@@ -1,3 +1,4 @@
+import { appOrigin } from '../../lib/app-origin';
 import { z } from 'zod';
 import { projectBrief, prdCapabilities } from '@precast/shared';
 import { getSignedInUser } from '../../lib/auth';
@@ -27,8 +28,7 @@ async function handle(request: Request) {
   try {
     if (request.method === 'GET')
       return Response.json({ workspaces: await listPrdWorkspaces(user.id), accountId: user.id });
-    const origin = process.env.BETTER_AUTH_URL?.replace(/\/$/, '') || new URL(request.url).origin;
-    if (request.headers.get('origin') !== origin)
+    if (request.headers.get('origin') !== (appOrigin().origin ?? undefined))
       return Response.json({ error: 'Use this app to make changes.' }, { status: 403 });
     const parsed = input.safeParse(await request.json().catch(() => null));
     if (!parsed.success)

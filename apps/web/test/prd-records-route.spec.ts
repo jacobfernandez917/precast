@@ -67,6 +67,23 @@ describe('WEB-043 authenticated PRD records', () => {
       expect(deletePrdRecord).not.toHaveBeenCalled();
     },
   );
+  it('rejects matching forged Host and Origin headers when the app address is missing', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('BETTER_AUTH_URL', undefined);
+    vi.stubEnv('AGENTBASE_WEB_URL', undefined);
+    const attempt = new Request('https://forged.example/api/project-records', {
+      method: 'POST',
+      headers: {
+        host: 'forged.example',
+        'x-forwarded-host': 'forged.example',
+        origin: 'https://forged.example',
+      },
+      body: JSON.stringify({ collection: 'actions', data: {} }),
+    });
+    expect((await POST(attempt)).status).toBe(403);
+    expect(savePrdRecord).not.toHaveBeenCalled();
+  });
+
   it('uses the server-derived owner on list, create, edit and delete', async () => {
     expect((await GET(req('GET'))).status).toBe(200);
     expect(listPrdRecords).toHaveBeenCalledWith(user.id, 'actions');

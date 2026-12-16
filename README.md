@@ -335,6 +335,8 @@ The `precast` placeholder spans the project name its database schemas are derive
 
 ### The Dockerfiles
 
+AgentBase Web Hosting supplies the assigned HTTPS origin at runtime. Leave `BETTER_AUTH_URL` out of its Variables namespace.
+
 To run only the web app in a container instead, `docker compose up --build` builds `apps/web/Dockerfile` from the root `docker-compose.yml` and serves it on the project's own `WEB_PORT` from the root `.env`, the same address `pnpm poc` uses, so `BETTER_AUTH_URL` already matches. Only the bind address changes inside the container. A container cannot reach the local agents app (which binds `127.0.0.1`), so chat in Compose needs the AgentBase-hosted agents (`PRECAST_LOCAL_AGENTS=0`).
 
 `pnpm poc` never builds an image; the Dockerfiles are for AgentBase, which builds the agents image from `apps/agents/Dockerfile` when it imports the project, and for container packaging. Both are **multi-stage with `node:lts-alpine` as both the builder and the runtime base**: the current Node LTS (matching `.nvmrc`'s `lts/*`) across build and run. A test (`apps/web/test/docker-build.spec.ts`) keeps both stages on that tag.

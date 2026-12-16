@@ -6,6 +6,7 @@ import { PostgresDialect } from 'kysely';
 import { Pool } from 'pg';
 import { projectSchema, ensureProjectSchema, resolvePostgresSsl } from '@precast/shared';
 import { log } from './logger';
+import { appOrigin } from './app-origin';
 
 /**
  * Sign-in for the web app, with Better Auth running inside it. Users, sessions
@@ -27,7 +28,13 @@ import { log } from './logger';
 export const AUTH_DB_SCHEMA = projectSchema('auth');
 
 export type SignInStatus =
-  'ready' | 'missing-secret' | 'missing-database' | 'database-error' | 'starting';
+  | 'ready'
+  | 'missing-secret'
+  | 'missing-database'
+  | 'missing-url'
+  | 'invalid-url'
+  | 'database-error'
+  | 'starting';
 
 /**
  * Whether the tables were prepared at startup. Kept on `globalThis`: Next
@@ -47,6 +54,8 @@ const tables = {
 export function signInStatus(): SignInStatus {
   if (!read('BETTER_AUTH_SECRET')) return 'missing-secret';
   if (!read('DATABASE_URL')) return 'missing-database';
+  const address = appOrigin();
+  if (address.origin === null) return address.reason;
   if (tables.get() === false) return 'database-error';
   return tables.get() ? 'ready' : 'starting';
 }
@@ -57,6 +66,20 @@ const read = (key: string): string | undefined => process.env[key]?.trim() || un
 /** True when people can also sign in with an external OIDC identity provider. */
 export function isOidcConfigured(): boolean {
   return Boolean(read('OIDC_ISSUER_URI') && read('OIDC_CLIENT_ID'));
+}
+
+function providerCredentials(prefix: 'GOOGLE' | 'MICROSOFT') {
+  const clientId = read(`${prefix}_CLIENT_ID`);
+  const clientSecret = read(`${prefix}_CLIENT_SECRET`);
+  return clientId && clientSecret ? { clientId, clientSecret } : undefined;
+}
+
+export function configuredSocialSignIns(): Array<'google' | 'microsoft' | 'oidc'> {
+  const providers: Array<'google' | 'microsoft' | 'oidc'> = [];
+  if (providerCredentials('GOOGLE')) providers.push('google');
+  if (providerCredentials('MICROSOFT')) providers.push('microsoft');
+  if (isOidcConfigured()) providers.push('oidc');
+  return providers;
 }
 
 let pool: Pool | undefined;
@@ -89,9 +112,17 @@ function authPool(): Pool {
 function authOptions(migration = false): BetterAuthOptions {
   const issuer = read('OIDC_ISSUER_URI');
   const clientId = read('OIDC_CLIENT_ID');
+  const google = providerCredentials('GOOGLE');
+  const microsoft = providerCredentials('MICROSOFT');
+  const address = appOrigin();
+  if (address.origin === null && !migration) throw new Error(address.reason);
   return {
     secret: read('BETTER_AUTH_SECRET'),
-    baseURL: read('BETTER_AUTH_URL'),
+    baseURL: address.origin ?? undefined,
+    socialProviders: {
+      ...(google && { google }),
+      ...(microsoft && { microsoft }),
+    },
     database: {
       dialect: new PostgresDialect({ pool: authPool() }),
       type: 'postgres',

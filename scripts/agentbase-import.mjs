@@ -808,6 +808,20 @@ export async function runImport({
         elapsed += pollMs;
       }
     }
+    if (action === 'status' || (action === 'deploy' && flags.promote)) {
+      const address = details.publicUrl ?? (details.hostname && `https://${details.hostname}`);
+      if (address) {
+        const publicUrl = new URL(address).origin;
+        details = {
+          ...details,
+          publicUrl,
+          oauthCallbacks: {
+            google: `${publicUrl}/api/auth/callback/google`,
+            microsoft: `${publicUrl}/api/auth/callback/microsoft`,
+          },
+        };
+      }
+    }
     log(JSON.stringify(details, null, 2));
     return { published: [], details };
   }

@@ -10,12 +10,18 @@ import { TextInput } from '@astryxdesign/core/TextInput';
 import { authClient } from '../lib/auth-client';
 
 type Mode = 'sign-in' | 'create';
+const socialLabels = {
+  google: 'Continue with Google',
+  microsoft: 'Continue with Microsoft',
+  oidc: "Continue with your organisation's sign-in",
+};
+type SocialProvider = keyof typeof socialLabels;
 
 /**
  * Email and password, plus the organisation's identity provider when one is set
  * up. Accounts are kept in the project's own database (app/lib/auth.ts).
  */
-export function SignInForm({ withOrganisationSignIn }: { withOrganisationSignIn: boolean }) {
+export function SignInForm({ socialProviders }: { socialProviders: SocialProvider[] }) {
   const router = useRouter();
   const [mode, setMode] = useState<Mode>('sign-in');
   const [name, setName] = useState('');
@@ -41,9 +47,9 @@ export function SignInForm({ withOrganisationSignIn }: { withOrganisationSignIn:
     router.refresh();
   }
 
-  async function organisationSignIn() {
+  async function socialSignIn(provider: SocialProvider) {
     setError(null);
-    const result = await authClient.signIn.social({ provider: 'oidc', callbackURL: '/' });
+    const result = await authClient.signIn.social({ provider, callbackURL: '/' });
     if (result.error) setError(result.error.message ?? 'Could not reach your sign-in service.');
   }
 
@@ -93,15 +99,18 @@ export function SignInForm({ withOrganisationSignIn }: { withOrganisationSignIn:
         isDisabled={!email || !password}
       />
 
-      {withOrganisationSignIn && (
+      {socialProviders.length > 0 && (
         <>
           <Divider />
-          <Button
-            label="Continue with your organisation's sign-in"
-            type="button"
-            variant="secondary"
-            onClick={organisationSignIn}
-          />
+          {socialProviders.map((provider) => (
+            <Button
+              key={provider}
+              label={socialLabels[provider]}
+              type="button"
+              variant="secondary"
+              onClick={() => void socialSignIn(provider)}
+            />
+          ))}
         </>
       )}
 

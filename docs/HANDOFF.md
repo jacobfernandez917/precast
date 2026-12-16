@@ -12,6 +12,9 @@
 
 ## 1. Current state (overwrite on each handoff)
 
+The hosted web app resolves its own origin from trusted runtime configuration. See
+[hosted web app deployment](INTEGRATION_AGENTBASE.md#deploy-the-web-app-on-agentbase-dev).
+
 T-636 adds workspace sign-in reuse, publish-and-wait, payer and tool preflight,
 structured proxy refusals and approval links. Use the manual **Verify a fresh scaffold**
 workflow to reproduce the disposable bootstrap checks.

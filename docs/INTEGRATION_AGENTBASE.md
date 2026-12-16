@@ -327,7 +327,11 @@ registered, manage an app from any connected Precast checkout, including one wit
 a Git remote. Rename it with `--web=rename --web-id=<app-id> --web-name=<name>`.
 
 Create separate runtime Variables namespaces for
-Preview and Production. Select only the names the web app needs and pass
+Preview and Production. Leave `BETTER_AUTH_URL` out of AgentBase Variables. AgentBase
+already injects the managed HTTPS origin at container start as `BETTER_AUTH_URL`
+for Production and private previews, including on LOCAL. Precast also accepts
+`AGENTBASE_WEB_URL` when the explicit value is unset. Existing projects can remove their
+manual namespace value after upgrading and verifying sign-in. Select only the names the web app needs and pass
 `--web-runtime-vars --variable-env-file=<local-runtime-file>` to the existing
 `--create-variables` command. Use the namespace ID printed by that command.
 Inspect the stored repository at the branch, tag, or SHA you want, then pass its
@@ -373,7 +377,12 @@ AgentBase checks the branch's required runtime Variables before saving deploy on
 If the build worker refuses a submission, check its status and retry with a new release ID.
 Check the declared readiness endpoint and runtime logs when publication or rollback fails.
 
-Use the managed hostname reported by `--web=status` after publishing. DEV uses
+Use `publicUrl` printed by `--web=status` or `--web=deploy --promote` after publishing.
+The same output lists `/api/auth/callback/google` and `/api/auth/callback/microsoft`
+to register with their providers when enabled. Set the corresponding client ID and
+secret as runtime Variables. Existing generic OIDC uses its own callback.
+The `/api/ready` endpoint returns HTTP 503 with `missing-url` or `invalid-url` if the
+server cannot resolve its address. DEV uses
 `agentbase-apps.dynv6.net` and LOCAL uses `agentbase-apps.localhost`. Custom domain
 setup and routing are paused by default.
 
@@ -384,6 +393,9 @@ that response, then verify again. Use the returned target for the final DNS
 record once TLS is active.
 Use `--web=remove-domain --web-id=<id> --web-hostname=<hostname>` to detach a custom
 hostname. The app's managed address and other custom domains are unaffected.
+AgentBase currently supplies the managed address to the app even when a custom
+hostname is attached. Automatic auth-origin changes on custom-domain verification or removal
+are not available.
 
 #### Package the web app for an operator deployment
 

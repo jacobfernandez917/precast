@@ -1,3 +1,4 @@
+import { appOrigin } from '../../lib/app-origin';
 import { z } from 'zod';
 import { projectBrief, prdCapabilities } from '@precast/shared';
 import { getSignedInUser } from '../../lib/auth';
@@ -22,10 +23,7 @@ async function handle(request: Request) {
     const owner = await resolvePrdOwner(user.id, projectBrief, workspace, request.method !== 'GET');
     if (request.method === 'GET')
       return Response.json({ mode: 'test', workflows: await listTestWorkflows(owner) });
-    if (
-      request.headers.get('origin') !==
-      (process.env.BETTER_AUTH_URL?.replace(/\/$/, '') || url.origin)
-    )
+    if (request.headers.get('origin') !== (appOrigin().origin ?? undefined))
       return Response.json({ error: 'Use this app to make changes.' }, { status: 403 });
     const input = testWorkflowInput.parse(await request.json());
     if (

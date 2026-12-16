@@ -78,13 +78,42 @@ describe('managed web deploy and wait', () => {
           };
         if (args.action === 'promote') {
           expect(args).toMatchObject({ releaseId: 'test-release', expectedVersion: 7 });
-          return { body: { activeReleaseId: 'test-release' } };
+          return {
+            body: {
+              activeReleaseId: 'test-release',
+              hostname: 'app-test.agentbase-apps.localhost',
+            },
+          };
         }
         return { body: { status: 'QUEUED' } };
       },
     });
     expect(actions).toEqual(['deploy', 'status', 'status', 'promote']);
-    expect(result.details).toEqual({ activeReleaseId: 'test-release' });
+    expect(result.details).toMatchObject({
+      activeReleaseId: 'test-release',
+      publicUrl: 'https://app-test.agentbase-apps.localhost',
+      oauthCallbacks: {
+        google: 'https://app-test.agentbase-apps.localhost/api/auth/callback/google',
+        microsoft: 'https://app-test.agentbase-apps.localhost/api/auth/callback/microsoft',
+      },
+    });
+  });
+
+  it('reports the canonical status URL and callback addresses when the host provides them', async () => {
+    const output: string[] = [];
+    const result = await runImport({
+      repoUrl: undefined,
+      flags: { web: 'status', 'web-id': 'test-app' },
+      log: (line) => output.push(line),
+      call: async (name: string) =>
+        name === 'agentbase.whoami'
+          ? { body: { kind: 'person', organization } }
+          : {
+              body: { hostname: 'managed.example.test', publicUrl: 'https://custom.example.test' },
+            },
+    });
+    expect(result.details).toMatchObject({ publicUrl: 'https://custom.example.test' });
+    expect(output.join('\n')).toContain('https://custom.example.test/api/auth/callback/google');
   });
 
   it('reports the requested build’s log and quits after a failure', async () => {

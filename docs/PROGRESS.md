@@ -10,6 +10,9 @@ Precast v0.14.0 adds commit-verified hosted deployment and recovery through Agen
 Precast v0.14.1 adds offline help for the import CLI.
 See the release ledger for upgrading from an earlier scaffold.
 
+Hosted web app origin selection and sign-in readiness are documented in
+[AgentBase integration](INTEGRATION_AGENTBASE.md#deploy-the-web-app-on-agentbase-dev).
+
 The hosted Builder supports Slack setup and a signed-in Versa approval for the saved build.
 
 The template now supports a credential-gated development preview inside Raya. Only one exact

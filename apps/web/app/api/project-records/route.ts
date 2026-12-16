@@ -1,3 +1,4 @@
+import { appOrigin } from '../../lib/app-origin';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { projectBrief, prdRecordSchema } from '@precast/shared';
@@ -25,9 +26,10 @@ async function handle(request: Request) {
   if (!user) return NextResponse.json({ error: 'Sign in to use this app.' }, { status: 401 });
   if (!projectBrief)
     return NextResponse.json({ error: 'No product has been configured.' }, { status: 404 });
-  const trustedOrigin =
-    process.env.BETTER_AUTH_URL?.replace(/\/$/, '') || new URL(request.url).origin;
-  if (request.method !== 'GET' && request.headers.get('origin') !== trustedOrigin)
+  if (
+    request.method !== 'GET' &&
+    request.headers.get('origin') !== (appOrigin().origin ?? undefined)
+  )
     return NextResponse.json({ error: 'Use this app to make changes.' }, { status: 403 });
   const parsed =
     request.method === 'GET'
