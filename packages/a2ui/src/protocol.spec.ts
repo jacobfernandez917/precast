@@ -8,8 +8,10 @@ import {
   A2UI_EXTENSION_URI,
   A2UI_VERSION,
   clientAcceptsCatalog,
+  normalizeCatalogIds,
   RAYA_BLOCKS_CATALOG_ID,
   RAYA_BLOCKS_CATALOG_SHA256,
+  VERSA_BLOCKS_CATALOG_ID,
 } from './protocol.js';
 
 const catalogText = readFileSync(
@@ -86,6 +88,33 @@ describe('SHR-002 client capabilities', () => {
         a2uiClientCapabilities: { 'v1.0': { supportedCatalogIds: [RAYA_BLOCKS_CATALOG_ID] } },
       }),
     ).toBe(false);
+  });
+});
+
+describe('SHR-007 the catalog answers to both names', () => {
+  it('accepts a caller that names it by either id, and neither when both are missing', () => {
+    const accepts = (ids: string[]) =>
+      clientAcceptsCatalog({ a2uiClientCapabilities: { 'v0.9.1': { supportedCatalogIds: ids } } });
+    expect(accepts([VERSA_BLOCKS_CATALOG_ID])).toBe(true);
+    expect(accepts([RAYA_BLOCKS_CATALOG_ID, VERSA_BLOCKS_CATALOG_ID])).toBe(true);
+    expect(accepts(['versa.blocks.v2'])).toBe(false);
+    expect(accepts([])).toBe(false);
+  });
+
+  it('reads the new id as the pinned one and changes nothing else', () => {
+    const update = { version: 'v0.9.1', updateComponents: { surfaceId: 's', components: [] } };
+    const create = (catalogId: string) => ({
+      version: 'v0.9.1',
+      createSurface: { surfaceId: 's', catalogId },
+    });
+    expect(normalizeCatalogIds([create('versa.blocks.v1'), update, null])).toEqual([
+      create('raya.blocks.v1'),
+      update,
+      null,
+    ]);
+    for (const id of ['raya.blocks.v1', 'other.v1']) {
+      expect(normalizeCatalogIds([create(id)])).toEqual([create(id)]);
+    }
   });
 });
 

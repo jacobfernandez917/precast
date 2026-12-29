@@ -14,6 +14,7 @@ import {
   parsePreviewApproval,
   privatePreviewDirectory,
   verifyPreviewDatabase,
+  withoutSecretDescriptors,
 } from '../../../scripts/start-project-preview.mjs';
 const roots: string[] = [];
 const databaseHost = 'approved.example.rds.amazonaws.com';
@@ -30,6 +31,15 @@ afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 describe('TOOL-017 project public preview boundaries', () => {
+  it('gives the tunnel process neither name of a leased descriptor', () => {
+    expect(
+      withoutSecretDescriptors({
+        PATH: '/usr/bin',
+        RAYA_SECRET_FD_PRECAST_PROJECT_PREVIEW: '3',
+        VERSA_SECRET_FD_PRECAST_PROJECT_PREVIEW: '3',
+      }),
+    ).toEqual({ PATH: '/usr/bin' });
+  });
   it('accepts only an explicit project-matched approval within the approved eight-hour window', () => {
     const approval = grant();
     expect(

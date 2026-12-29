@@ -894,8 +894,9 @@ Current limits:
 - Cards attach to `message/send` replies. A streamed reply (`message/stream`) and a non-blocking
   send whose answer arrives later go out as text, and the middleware logs the dropped card.
 - A signed agent card is left as it is, so it does not list the extension.
-- A caller that declares `a2uiClientCapabilities` without `raya.blocks.v1` gets no card. A caller
-  that declares nothing gets it, since the text reply stands on its own.
+- A caller that declares `a2uiClientCapabilities` without `raya.blocks.v1` or `versa.blocks.v1`
+  gets no card. A caller that declares nothing gets it, since the text reply stands on its own.
+  The two ids name the same catalog. Cards are always sent as `raya.blocks.v1`.
 
 #### In the Precast web app
 

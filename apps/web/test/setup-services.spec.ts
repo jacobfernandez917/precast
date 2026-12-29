@@ -11,7 +11,11 @@ import {
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { parseSetupGrant, setupServices } from '../../../scripts/setup-services.mjs';
+import {
+  parseSetupGrant,
+  secretDescriptor,
+  setupServices,
+} from '../../../scripts/setup-services.mjs';
 
 const name = 'connected-project';
 const uuid = (n: string) => `00000000-0000-4000-8000-${n.padStart(12, '0')}`;
@@ -172,6 +176,10 @@ describe('TOOL-016 connected scaffold service boundaries', () => {
     'http://raya-local.917v.dev',
     'https://raya-local.917v.dev/computer',
     'https://raya-local.917v.dev?room=secret',
+    'https://*.917v.dev',
+    'https://raya-local.917v.dev,https://versa-local.917v.dev/computer',
+    'https://raya-local.917v.dev,',
+    'https://a;script-src',
   ])('refuses an unsafe preview parent before any call: %s', async (previewFrameAncestor) => {
     const upstream = server();
     await expect(
@@ -184,6 +192,53 @@ describe('TOOL-016 connected scaffold service boundaries', () => {
       }),
     ).rejects.toThrow('invalid_preview_frame_ancestor');
     expect(upstream.fetch).not.toHaveBeenCalled();
+  });
+  it('stores every approved preview parent, and lets a configured project gain one but not move to another', async () => {
+    const root = fixture(),
+      upstream = server();
+    const setup = (previewFrameAncestor: string) =>
+      setupServices({
+        root,
+        projectName: name,
+        grant: JSON.stringify({ ...grant, previewFrameAncestor }),
+        publicKey,
+        fetch: upstream.fetch,
+      });
+    await setup('https://raya-local.917v.dev');
+    await setup('https://raya-local.917v.dev, https://versa-local.917v.dev');
+    expect(readFileSync(join(root, '.env'), 'utf8')).toContain(
+      'PRECAST_PREVIEW_FRAME_ANCESTOR=https://raya-local.917v.dev,https://versa-local.917v.dev\n',
+    );
+    await setup('https://versa-local.917v.dev,https://raya-local.917v.dev');
+    await setup('https://raya-local.917v.dev');
+    await setup('https://raya-local.917v.dev,https://versa-local.917v.dev');
+    await setup('https://versa-local.917v.dev,https://third.example.com');
+    expect(upstream.provisionCalls).toBe(1);
+    await expect(setup('https://other.example.com')).rejects.toThrow('setup_binding_changed');
+    await expect(
+      setupServices({
+        root,
+        projectName: name,
+        grant: JSON.stringify({
+          ...grant,
+          applicationId: '99999999-9999-4999-8999-999999999999',
+          previewFrameAncestor: 'https://versa-local.917v.dev',
+        }),
+        publicKey,
+        fetch: upstream.fetch,
+      }),
+    ).rejects.toThrow('setup_binding_changed');
+  });
+  it('finds the leased descriptor under either name and treats two different ones as no grant', () => {
+    const raya = 'RAYA_SECRET_FD_PRECAST_PROJECT_SETUP';
+    const versa = 'VERSA_SECRET_FD_PRECAST_PROJECT_SETUP';
+    const fd = (env: Record<string, string>) => secretDescriptor('precast_project_setup', env);
+    expect(fd({ [raya]: '3' })).toBe('3');
+    expect(fd({ [versa]: '3' })).toBe('3');
+    expect(fd({ [raya]: '3', [versa]: '3' })).toBe('3');
+    expect(fd({ [raya]: '3', [versa]: '' })).toBe('3');
+    expect(fd({ [raya]: '3', [versa]: '4' })).toBeUndefined();
+    expect(fd({})).toBeUndefined();
   });
   it('refuses a retry after a lost database reply, without a second request', async () => {
     const root = fixture(),

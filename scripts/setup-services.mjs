@@ -22,6 +22,19 @@ import { restrictEnvFile } from './local-secrets.mjs';
 export const SETUP_ALIAS = 'precast_project_setup';
 export const RECEIPT_PREFIX = 'PRECAST_SERVICE_RECEIPT:';
 
+/**
+ * The descriptor a Computer command reads its leased secret from. The Computer names it twice, with
+ * one number; two different numbers are treated as no grant. Read it once: it is a pipe.
+ *
+ * @param {string} alias
+ * @param {Record<string, string | undefined>} [env]
+ */
+export function secretDescriptor(alias, env = process.env) {
+  const [versa, raya] = ['VERSA', 'RAYA'].map((n) => env[`${n}_SECRET_FD_${alias.toUpperCase()}`]);
+  const fd = versa || raya;
+  return versa && raya && versa !== raya ? undefined : fd;
+}
+
 class SetupError extends Error {}
 function requireValue(ok, stage) {
   if (!ok) throw new SetupError(stage);
@@ -91,17 +104,22 @@ export function parseSetupGrant(raw, projectName, now = Date.now(), services = '
         !/[\r\n\0]/.test(grant.previewFrameAncestor),
       'invalid_preview_frame_ancestor',
     );
-    const previewOrigin = new URL(grant.previewFrameAncestor);
-    requireValue(
-      previewOrigin.protocol === 'https:' &&
-        !previewOrigin.username &&
-        !previewOrigin.password &&
-        previewOrigin.pathname === '/' &&
-        !previewOrigin.search &&
-        !previewOrigin.hash,
-      'invalid_preview_frame_ancestor',
-    );
-    grant.previewFrameAncestor = previewOrigin.origin;
+    const origins = grant.previewFrameAncestor.split(',').map((value) => {
+      const text = value.trim();
+      const url = URL.canParse(text) ? new URL(text) : null;
+      requireValue(
+        url?.protocol === 'https:' &&
+          !url.username &&
+          !url.password &&
+          /^[a-z0-9.-]+$/.test(url.hostname) &&
+          url.pathname === '/' &&
+          !url.search &&
+          !url.hash,
+        'invalid_preview_frame_ancestor',
+      );
+      return url.origin;
+    });
+    grant.previewFrameAncestor = [...new Set(origins)].join(',');
   }
   requireValue(
     new URL(grant.apiUrl).pathname === '/' &&
@@ -219,28 +237,41 @@ export async function setupServices({
   for (const path of [envPath, stateDir, statePath])
     requireValue(!existsSync(path) || !lstatSync(path).isSymbolicLink(), 'setup_symlink_refused');
   let envText = readFileSync(envPath, 'utf8');
-  const fingerprint = createHash('sha256')
-    .update(
-      JSON.stringify([
-        projectName,
-        grant.applicationId,
-        grant.clientId,
-        grant.modelListingId,
-        grant.hannibalListingId,
-        grant.databaseHost,
-        grant.previewFrameAncestor ?? null,
-        ...(reuse
-          ? [
-              services,
-              grant.databaseName,
-              createHash('sha256').update(grant.databaseUrl).digest('hex'),
-            ]
-          : []),
-      ]),
-    )
-    .digest('hex');
+  const fingerprintWith = (previewFrameAncestor) =>
+    createHash('sha256')
+      .update(
+        JSON.stringify([
+          projectName,
+          grant.applicationId,
+          grant.clientId,
+          grant.modelListingId,
+          grant.hannibalListingId,
+          grant.databaseHost,
+          // Sorted, so listing the same hosts in another order is the same setup.
+          previewFrameAncestor?.split(',').sort().join(',') ?? null,
+          ...(reuse
+            ? [
+                services,
+                grant.databaseName,
+                createHash('sha256').update(grant.databaseUrl).digest('hex'),
+              ]
+            : []),
+        ]),
+      )
+      .digest('hex');
+  const fingerprint = fingerprintWith(grant.previewFrameAncestor);
+  // A project set up with one of the approved preview hosts may gain the others; nothing else moves.
+  const previewHosts = grant.previewFrameAncestor?.split(',') ?? [];
+  const accepted = [fingerprint, ...previewHosts.map(fingerprintWith)];
   const state = existsSync(statePath) ? JSON.parse(readFileSync(statePath, 'utf8')) : null;
-  requireValue(!state || state.fingerprint === fingerprint, 'setup_binding_changed');
+  // The same holds the other way: a host may be added or withdrawn while one saved host remains.
+  const savedHosts = state?.previewFrameAncestor;
+  if (
+    typeof savedHosts === 'string' &&
+    savedHosts.split(',').some((host) => previewHosts.includes(host))
+  )
+    accepted.push(fingerprintWith(savedHosts));
+  requireValue(!state || accepted.includes(state.fingerprint), 'setup_binding_changed');
   requireValue(state?.status !== 'database_request_started', 'database_outcome_needs_review');
   const before = parseEnvFile(envText);
   requireValue(
@@ -337,6 +368,7 @@ export async function setupServices({
       JSON.stringify(
         {
           fingerprint,
+          previewFrameAncestor: grant.previewFrameAncestor,
           projectName,
           applicationId: grant.applicationId,
           model: grant.modelId,
@@ -459,7 +491,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         ['hannibal-gemini', 'existing-postgres-gemini'].includes(args.services),
       'explicit_setup_required',
     );
-    const fd = process.env[`RAYA_SECRET_FD_${SETUP_ALIAS.toUpperCase()}`];
+    const fd = secretDescriptor(SETUP_ALIAS);
     requireValue(/^[3-6]$/.test(fd ?? ''), 'setup_secret_not_granted');
     const grant = readFileSync(Number(fd), 'utf8');
     const result = await setupServices({

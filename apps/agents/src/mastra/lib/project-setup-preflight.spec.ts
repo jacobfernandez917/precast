@@ -20,7 +20,15 @@ const grant = {
   expiresAt: new Date(Date.now() + 3600000).toISOString(),
 };
 
-function check(raw: string, fd: string | undefined = '3', services = 'hannibal-gemini') {
+const RAYA_FD = 'RAYA_SECRET_FD_' + 'PRECAST_PROJECT_SETUP';
+const VERSA_FD = 'VERSA_SECRET_FD_' + 'PRECAST_PROJECT_SETUP';
+
+function check(
+  raw: string,
+  fd: string | undefined = '3',
+  services = 'hannibal-gemini',
+  env: Record<string, string> = { [RAYA_FD]: fd },
+) {
   const command = projectSetupPreflightCommand(
     'expense-tracker',
     services as 'hannibal-gemini' | 'existing-postgres-gemini',
@@ -47,7 +55,7 @@ function check(raw: string, fd: string | undefined = '3', services = 'hannibal-g
     Buffer,
     process: {
       argv: ['node', ...command.argv.slice(2)],
-      env: { ['RAYA_SECRET_FD_' + 'PRECAST_PROJECT_SETUP']: fd },
+      env,
       stdout: { write: output },
     },
   });
@@ -69,6 +77,16 @@ describe('AGT-048 read-only setup descriptor preflight', () => {
       expect(result.readSync).not.toHaveBeenCalled();
     },
   );
+  it.each([
+    [{ [VERSA_FD]: '4' }, 'ready'],
+    [{ [RAYA_FD]: '4', [VERSA_FD]: '4' }, 'ready'],
+    [{ [RAYA_FD]: '4', [VERSA_FD]: '' }, 'ready'],
+    [{ [RAYA_FD]: '4', [VERSA_FD]: '3' }, 'setup_secret_not_granted'],
+  ])('reads the descriptor under either name and refuses two different ones: %j', (env, status) => {
+    const result = check(JSON.stringify(grant), '4', 'hannibal-gemini', env);
+    expect(result.status).toBe(status);
+    if (status !== 'ready') expect(result.readSync).not.toHaveBeenCalled();
+  });
   it.each([
     ['previous project', { projectName: 'previous-project' }, 'setup_project_mismatch'],
     ['similar slug', { projectName: 'expense_tracker' }, 'setup_project_mismatch'],

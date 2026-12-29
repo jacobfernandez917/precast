@@ -8,6 +8,8 @@ export const A2UI_VERSION = 'v0.9.1';
 export const A2UI_EXTENSION_URI = 'https://a2ui.org/a2a-extension/a2ui/v0.9.1';
 export const A2UI_MIME_TYPE = 'application/a2ui+json';
 export const RAYA_BLOCKS_CATALOG_ID = 'raya.blocks.v1';
+/** The same catalog under the product's new name: accepted when read, never emitted. */
+export const VERSA_BLOCKS_CATALOG_ID = 'versa.blocks.v1';
 /** sha256 of `catalog/raya-blocks-v1.catalog.json`; Raya and AgentBase pin the same value. */
 export const RAYA_BLOCKS_CATALOG_SHA256 =
   'dabef026373fb1cc235b5bb2d2ed2825e4a33c132acae0a69b15c68c9a6e0186';
@@ -63,7 +65,8 @@ export function a2uiClientCapabilities(): Record<string, { supportedCatalogIds: 
 }
 
 /**
- * Whether a caller that declared A2UI capabilities can render `raya.blocks.v1`.
+ * Whether a caller that declared A2UI capabilities can render `raya.blocks.v1`, which it may name
+ * by either id.
  *
  * A caller that declares nothing gets the surface anyway: the data part sits beside the text, so a
  * text-only client loses nothing, and activation is optional in the extension. A caller that
@@ -77,5 +80,24 @@ export function clientAcceptsCatalog(metadata: unknown): boolean {
   const forVersion = (caps as Record<string, unknown>)[A2UI_VERSION];
   if (!forVersion || typeof forVersion !== 'object') return false;
   const ids = (forVersion as { supportedCatalogIds?: unknown }).supportedCatalogIds;
-  return Array.isArray(ids) && ids.includes(RAYA_BLOCKS_CATALOG_ID);
+  return (
+    Array.isArray(ids) &&
+    (ids.includes(RAYA_BLOCKS_CATALOG_ID) || ids.includes(VERSA_BLOCKS_CATALOG_ID))
+  );
+}
+
+/**
+ * A reply's A2UI messages with the catalog's new id written as the old one, which is the id the
+ * pinned catalog and the renderer know. Anything else is returned as it came.
+ */
+export function normalizeCatalogIds(messages: unknown[]): unknown[] {
+  return messages.map((message) => {
+    const created = (message as { createSurface?: { catalogId?: unknown } } | null)?.createSurface;
+    return created?.catalogId === VERSA_BLOCKS_CATALOG_ID
+      ? {
+          ...(message as object),
+          createSurface: { ...created, catalogId: RAYA_BLOCKS_CATALOG_ID },
+        }
+      : message;
+  });
 }

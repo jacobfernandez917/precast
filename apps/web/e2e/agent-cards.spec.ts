@@ -102,6 +102,13 @@ test.describe('agent cards (A2UI)', () => {
     await expect(log).toHaveAttribute('rel', /noopener/);
   });
 
+  test('draws a card whose surface names the catalog by its new id', async ({ page }) => {
+    const renamed = JSON.parse(JSON.stringify(card).replace('raya.blocks.v1', 'versa.blocks.v1'));
+    await stubAgent(page, renamed as unknown[]);
+    await ask(page, '#card deploy status?');
+    await expect(page.getByRole('button', { name: 'Retry deploy' })).toBeVisible();
+  });
+
   test('a press goes back to the route as an action on the same conversation', async ({ page }) => {
     const posts = await stubAgent(page, card);
     await ask(page, '#card deploy status?');

@@ -8,6 +8,7 @@ import {
   type ActionPayload,
   type SurfaceModel,
 } from '@a2ui/web_core/v0_9';
+import { normalizeCatalogIds } from '@precast/a2ui';
 import { rayaBlocksCatalog } from './catalog';
 
 type Surface = SurfaceModel<ReactCatalogComponent>;
@@ -63,7 +64,7 @@ export function AgentCards({ messages, onPress }: Props) {
     const created = processor.onSurfaceCreated(sync);
     const deleted = processor.onSurfaceDeleted(sync);
     try {
-      processor.processMessages(messages as never);
+      processor.processMessages(normalizeCatalogIds(messages) as never);
     } catch (err) {
       // A malformed list is the agent's fault, not the person's: log it and draw what landed.
       console.error('A2UI: could not process a card', err);

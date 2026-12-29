@@ -74,7 +74,7 @@ commit verification before publication, and active-deployment verification after
 
 Use `TEST_CASES.md` for test contracts. Record the checks run for this project's changes and their actual results.
 
-The scaffold baseline covers default frame denial, one exact approved Raya parent, unsafe-origin
+The scaffold baseline covers default frame denial, one or more exact approved Raya or Versa parents, unsafe-origin
 rejection, setup persistence, production-build environment loading, and the existing PoC
 verification suite.
 

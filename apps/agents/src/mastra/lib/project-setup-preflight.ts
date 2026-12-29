@@ -32,8 +32,10 @@ const { readSync } = require('node:fs');
 let status = 'invalid_setup_grant';
 try {
   const [projectName, services] = process.argv.slice(1);
-  const fd = process.env.RAYA_SECRET_FD_PRECAST_PROJECT_SETUP;
-  if (!/^[3-6]$/.test(fd || '')) {
+  const versa = process.env.VERSA_SECRET_FD_PRECAST_PROJECT_SETUP;
+  const raya = process.env.RAYA_SECRET_FD_PRECAST_PROJECT_SETUP;
+  const fd = versa || raya;
+  if (!/^[3-6]$/.test(fd || '') || (versa && raya && versa !== raya)) {
     status = 'setup_secret_not_granted';
   } else {
     const buffer = Buffer.alloc(65537);

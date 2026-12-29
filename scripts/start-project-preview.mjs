@@ -16,6 +16,7 @@ import { pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 import { parseEnvFile, setEnvValue } from './provision-db.mjs';
 import { portsFrom } from './poc.mjs';
+import { secretDescriptor } from './setup-services.mjs';
 
 export const PREVIEW_ALIAS = 'precast_project_preview';
 export const PREVIEW_PREFIX = 'PRECAST_PROJECT_PREVIEW:';
@@ -23,6 +24,11 @@ export const PREVIEW_PREFIX = 'PRECAST_PROJECT_PREVIEW:';
 export const BUILD_PREFIX = 'PRECAST_PREVIEW_BUILD:';
 export const newPreviewBuild = () => randomBytes(16).toString('hex');
 export const PUBLIC_URL = /^https:\/\/[a-z2-7]{26}\.srv\.us$/;
+/** The environment for a process this script starts: it names no leased descriptor. */
+export const withoutSecretDescriptors = (env) =>
+  Object.fromEntries(
+    Object.entries(env).filter(([key]) => !/^(?:RAYA|VERSA)_SECRET_FD_/.test(key)),
+  );
 class PreviewError extends Error {}
 const requireValue = (ok, stage) => {
   if (!ok) throw new PreviewError(stage);
@@ -241,9 +247,7 @@ export async function startProjectPreview({
     }),
     { mode: 0o600 },
   );
-  const childEnv = Object.fromEntries(
-    Object.entries(process.env).filter(([key]) => !key.startsWith('RAYA_SECRET_FD_')),
-  );
+  const childEnv = withoutSecretDescriptors(process.env);
   const log = openSync(join(dir, 'tunnel.log'), 'a', 0o600);
   const tunnel = spawn(process.execPath, ['scripts/preview-tunnel.mjs'], {
     cwd: root,
@@ -348,7 +352,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       Object.keys(args).length === 3 && args.provider === 'srv.us',
       'explicit_preview_required',
     );
-    const fd = process.env[`RAYA_SECRET_FD_${PREVIEW_ALIAS.toUpperCase()}`];
+    const fd = secretDescriptor(PREVIEW_ALIAS);
     requireValue(/^[3-6]$/.test(fd ?? ''), 'preview_approval_not_granted');
     const build = newPreviewBuild();
     const result = await startProjectPreview({

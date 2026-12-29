@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, beforeEach } from 'vitest';
+import { attachAgentBaseProof } from '../lib/request-context';
 import { assertAgentApiAuthConfigured, createAuthMiddleware, isProtectedPath } from './auth';
 
 /**
@@ -133,6 +134,50 @@ describe('AGT-040 scaffold memory follows verified Raya scope', () => {
     const first = await scope('raya-person', 'room-one', 'external-service-subject');
     expect(await scope('raya-person', 'room-one', null)).toEqual(first);
     expect(await scope('raya-person', 'room-one', 'different-service-subject')).toEqual(first);
+  });
+});
+
+/** AGT-066: the signed proof arrives under either name; the agent keeps sending the old one. */
+describe('AGT-066 the delegation header answers to both names', () => {
+  const RAYA = 'x-raya-user-delegation';
+  const VERSA = 'x-versa-user-delegation';
+  const BASE = 'https://api.agentbase.test';
+  async function turn(sent: Record<string, string>) {
+    const headers = new Headers(sent);
+    let relayed: Headers | undefined;
+    const res = await createAuthMiddleware()(
+      {
+        req: { path: '/api/agents', header: (name) => headers.get(name) ?? undefined },
+        json: (body, status) => new Response(JSON.stringify(body), { status }),
+        res: new Response(),
+      },
+      async () => {
+        relayed = new Headers();
+        attachAgentBaseProof(relayed, `${BASE}/computer-agent/tool`, BASE);
+      },
+    );
+    return { res, relayed };
+  }
+  beforeEach(() => {
+    delete process.env.AGENT_API_TOKEN;
+    process.env.PRECAST_AGENT_MODE = 'project';
+  });
+
+  it.each([[{ [RAYA]: 'proof' }], [{ [VERSA]: 'proof' }], [{ [RAYA]: 'proof', [VERSA]: 'proof' }]])(
+    'reads %j and relays the old name only',
+    async (sent) => {
+      const { res, relayed } = await turn(sent);
+      expect(res).toBeUndefined();
+      expect(relayed?.get(RAYA)).toBe('proof');
+      expect(relayed?.has(VERSA)).toBe(false);
+    },
+  );
+
+  it('refuses two different proofs before the turn starts, without repeating either', async () => {
+    const { res, relayed } = await turn({ [RAYA]: 'proof-one', [VERSA]: 'proof-two' });
+    expect((res as Response).status).toBe(400);
+    expect(await (res as Response).text()).not.toMatch(/proof-(one|two)/);
+    expect(relayed).toBeUndefined();
   });
 });
 

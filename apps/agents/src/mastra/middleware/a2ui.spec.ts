@@ -209,6 +209,22 @@ describe('AGT-014 A2UI cards on replies', () => {
     expect(lastParts(await res.json())).toHaveLength(1);
   });
 
+  it.each([['versa.blocks.v1'], ['raya.blocks.v1', 'versa.blocks.v1']])(
+    'draws the card, under its old id, for a caller that names the catalog %s',
+    async (...ids) => {
+      const { h } = app({ drawCard: true });
+      const res = await post(
+        h,
+        send([{ kind: 'text', text: 'hi' }], {
+          a2uiClientCapabilities: { 'v0.9.1': { supportedCatalogIds: ids } },
+        }),
+      );
+      const parts = lastParts(await res.json());
+      expect(parts).toHaveLength(2);
+      expect(JSON.stringify(parts[1])).toContain(`"catalogId":"${RAYA_BLOCKS_CATALOG_ID}"`);
+    },
+  );
+
   it('passes an unrecognized stream through untouched', async () => {
     const { h, log } = app({ drawCard: true, stream: true });
     const res = await post(h, send([{ kind: 'text', text: 'hi' }]));

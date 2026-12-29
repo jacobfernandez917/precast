@@ -7,31 +7,39 @@ import { createMDX } from 'fumadocs-mdx/next';
 const workspaceRoot = path.join(import.meta.dirname, '..', '..');
 const AGENTBASE_STUDIO_ORIGIN = 'https://agentbase-studio.917v.ai';
 
-function approvedFrameAncestor(value: string | undefined): string | null {
-  if (!value?.trim()) return null;
-  const url = new URL(value);
-  if (
-    url.protocol !== 'https:' ||
-    url.username ||
-    url.password ||
-    url.hostname.includes('*') ||
-    url.pathname !== '/' ||
-    url.search ||
-    url.hash
-  )
-    throw new Error('PRECAST_PREVIEW_FRAME_ANCESTOR must be one exact HTTPS origin.');
-  return url.origin;
+function approvedFrameAncestors(value: string | undefined): string[] {
+  if (!value?.trim()) return [];
+  return value.split(',').map((entry) => {
+    const text = entry.trim();
+    const url = URL.canParse(text) ? new URL(text) : null;
+    if (
+      !url ||
+      url.protocol !== 'https:' ||
+      url.username ||
+      url.password ||
+      // The URL parser allows ';' and '*' in a host; a policy header must not carry either.
+      !/^[a-z0-9.-]+$/.test(url.hostname) ||
+      url.pathname !== '/' ||
+      url.search ||
+      url.hash
+    )
+      throw new Error(
+        'PRECAST_PREVIEW_FRAME_ANCESTOR must be exact HTTPS origins, separated by commas.',
+      );
+    return url.origin;
+  });
 }
 
 /**
  * Sent with every response. No script-src policy: Next and StyleX inject inline
  * code, and a nonce-based policy is a project of its own. The allowlist includes
- * AgentBase Studio and, for connected previews, one operator-approved Raya origin.
+ * AgentBase Studio and, for connected previews, the operator-approved Raya or Versa origins.
  */
 export function securityHeadersFor(previewFrameAncestor?: string) {
-  const ancestors = new Set([AGENTBASE_STUDIO_ORIGIN]);
-  const previewAncestor = approvedFrameAncestor(previewFrameAncestor);
-  if (previewAncestor) ancestors.add(previewAncestor);
+  const ancestors = new Set([
+    AGENTBASE_STUDIO_ORIGIN,
+    ...approvedFrameAncestors(previewFrameAncestor),
+  ]);
   return [
     {
       key: 'Content-Security-Policy',

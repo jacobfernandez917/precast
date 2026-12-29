@@ -114,6 +114,40 @@ says so** — silence means the entry is incomplete, not that there's nothing to
 
 ## 4. Releases
 
+### Versa names beside the Raya ones
+
+Raya is becoming 917 Versa. Agents and scripts now accept the contract's new names beside the old
+ones and still send only the old ones, so an updated project works with either version of AgentBase
+and the Computer. **Deployed agents need no redeploy for this release.** Take it with your next one.
+A later release will start sending the new names only to agents that read them.
+
+`pnpm precast:update --apply` brings the scripts. Port the rest by hand:
+
+- `apps/agents/src/mastra/lib/request-context.ts` and `middleware/auth.ts`: read
+  `x-versa-user-delegation` as well as `x-raya-user-delegation`. Answer 400 when both are present and
+  differ. `attachAgentBaseProof` still sends the old name.
+- `apps/agents/src/mastra/lib/project-setup-preflight.ts`: read either
+  `VERSA_SECRET_FD_PRECAST_PROJECT_SETUP` or the old `RAYA_` name.
+- `packages/a2ui/src/protocol.ts` and `apps/web/app/a2ui/AgentCards.tsx`: a caller may
+  name the card catalog `versa.blocks.v1`. The pinned catalog file and its digest do not change.
+- `apps/web/next.config.ts`: `PRECAST_PREVIEW_FRAME_ANCESTOR` takes one or more exact HTTPS origins
+  separated by commas. **Port this before a setup credential lists two origins**: the older config
+  fails the build on a list.
+
+**Leave the agent's instructions alone.** Mastra puts them in its card's description, so changing the
+`hand_off` or `show_card` wording changes the card, sends skills back to review and tells subscribers.
+Nothing sends the new part names to agents yet.
+
+**Connected previews.** A preview built earlier allows only the host it was built with. To show it on
+the Versa host too, list both origins in the setup credential's `previewFrameAncestor`, for example
+`https://raya.917v.ai,https://versa.917v.ai`, then run the setup again and rebuild. Setup lets a
+configured project add origins to the one it has. It still refuses to swap that one for another.
+
+Do not rename the `raya-scaffold:` memory prefix in `middleware/auth.ts`. It is stored data.
+
+**Check.** Send one A2A turn with the proof under each header name; both must reach the Computer.
+Then run `pnpm verify`.
+
 ### ABP-645 — Hosted web app origin
 
 Port `apps/web/app/lib/app-origin.ts` and the changes to Better Auth, instrumentation,

@@ -33,6 +33,8 @@ import { z } from 'zod';
 /** The header AgentBase sets, lowercased — matches `proxy.service.ts`. */
 export const ON_BEHALF_OF_HEADER = 'x-agentbase-on-behalf-of';
 export const RAYA_USER_DELEGATION_HEADER = 'x-raya-user-delegation';
+/** The same signed proof under the product's new name: read when sent, never sent back. */
+export const VERSA_USER_DELEGATION_HEADER = 'x-versa-user-delegation';
 export const AGENTBASE_CHAIN_HEADER = 'x-agentbase-chain';
 
 export interface RequestContext {

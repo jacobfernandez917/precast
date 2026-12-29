@@ -26,13 +26,30 @@ describe('security headers', () => {
       'frame-ancestors https://agentbase-studio.917v.ai https://raya-local.917v.dev;',
     );
     expect(headers['X-Frame-Options']).toBeUndefined();
-    expect(() => securityHeadersFor('http://raya-local.917v.dev')).toThrow(
-      'one exact HTTPS origin',
-    );
+    expect(() => securityHeadersFor('http://raya-local.917v.dev')).toThrow('exact HTTPS origins');
     expect(() => securityHeadersFor('https://raya-local.917v.dev/computer')).toThrow(
-      'one exact HTTPS origin',
+      'exact HTTPS origins',
     );
-    expect(() => securityHeadersFor('https://*.917v.dev')).toThrow('one exact HTTPS origin');
+    expect(() => securityHeadersFor('https://*.917v.dev')).toThrow('exact HTTPS origins');
+  });
+
+  it('adds every approved parent when the setting lists more than one, and refuses the whole list for one bad entry', () => {
+    const policy = (value: string) =>
+      securityHeadersFor(value).find((h) => h.key === 'Content-Security-Policy')!.value;
+    expect(
+      policy('https://raya.917v.ai, https://versa.917v.ai,https://raya.917v.ai').split(';')[0],
+    ).toBe(
+      'frame-ancestors https://agentbase-studio.917v.ai https://raya.917v.ai https://versa.917v.ai',
+    );
+    for (const bad of [
+      'https://raya.917v.ai,http://versa.917v.ai',
+      'https://raya.917v.ai,https://*.917v.ai',
+      'https://raya.917v.ai,https://versa.917v.ai/room',
+      'https://raya.917v.ai,',
+      'https://raya.917v.ai https://versa.917v.ai',
+      "https://a;script-src'none'",
+    ])
+      expect(() => securityHeadersFor(bad), bad).toThrow('exact HTTPS origins');
   });
 
   it('loads the sealed project environment while producing the web bundle', () => {

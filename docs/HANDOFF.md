@@ -26,7 +26,10 @@ member's Computer once they review and approve the saved request in Versa. See
 New web layouts start with an Astryx template review and use the selected APC theme.
 
 New web apps allow inline previews in AgentBase PROD Studio. Connected Raya previews can add
-one approved HTTPS origin. See the security header configuration in `apps/web/next.config.ts`.
+one or more approved HTTPS origins. See the security header configuration in `apps/web/next.config.ts`.
+
+Agents and scripts accept the contract's Versa names beside the Raya ones and still send the
+Raya ones. See [Versa names beside the Raya ones](MIGRATIONS.md#versa-names-beside-the-raya-ones).
 
 T-342 routes a confirmed conversational product brief through the existing guarded PRD materializer. PDF builds retain the original attachment source. An explicitly chosen numeric total follows the filtered records.
 

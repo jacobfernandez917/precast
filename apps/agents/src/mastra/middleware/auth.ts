@@ -4,6 +4,7 @@ import {
   AGENTBASE_CHAIN_HEADER,
   ON_BEHALF_OF_HEADER,
   RAYA_USER_DELEGATION_HEADER,
+  VERSA_USER_DELEGATION_HEADER,
   runWithRequestContext,
   currentRayaScopeKey,
 } from '../lib/request-context';
@@ -122,7 +123,20 @@ export function createAuthMiddleware() {
     // it explicitly. Absent header → an empty context, and behaviour is
     // unchanged from before OBO existed.
     const onBehalfOf = c.req.header(ON_BEHALF_OF_HEADER)?.trim() || undefined;
-    const rayaUserDelegation = c.req.header(RAYA_USER_DELEGATION_HEADER)?.trim() || undefined;
+    const oldDelegation = c.req.header(RAYA_USER_DELEGATION_HEADER)?.trim() || undefined;
+    const newDelegation = c.req.header(VERSA_USER_DELEGATION_HEADER)?.trim() || undefined;
+    // Two different proofs could name two people. Refuse rather than choose one.
+    if (oldDelegation && newDelegation && oldDelegation !== newDelegation) {
+      return c.json(
+        {
+          success: false,
+          error: 'conflicting_request_headers',
+          message: `Send ${RAYA_USER_DELEGATION_HEADER} or ${VERSA_USER_DELEGATION_HEADER}, not two different values.`,
+        },
+        400,
+      );
+    }
+    const rayaUserDelegation = newDelegation ?? oldDelegation;
     const agentbaseChain = c.req.header(AGENTBASE_CHAIN_HEADER)?.trim() || undefined;
     let inboundText: string | undefined;
     let inboundBody: {
