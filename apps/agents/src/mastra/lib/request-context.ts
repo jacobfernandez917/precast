@@ -117,7 +117,7 @@ export function inRayaConversation(): boolean {
 }
 
 const OUTSIDE_RAYA =
-  'This works only in a signed-in Raya conversation. Slack and other channels do not pass attachments or Raya Computer access to the agent.';
+  'This works only in a signed-in 917 Versa conversation. Slack and other channels do not pass attachments or Versa Computer access to the agent.';
 
 export function currentRayaScopeKey(): string {
   const proof = currentAgentBaseProof();

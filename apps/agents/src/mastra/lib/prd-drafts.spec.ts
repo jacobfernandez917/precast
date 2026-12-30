@@ -153,7 +153,7 @@ describe('AGT-037 exact PRD source and scoped draft persistence', () => {
     ).toBe('B');
   });
   it('rejects unproved identity and separates both humans and rooms', () => {
-    expect(() => prdScopeKey()).toThrow(/signed-in Raya/);
+    expect(() => prdScopeKey()).toThrow(/signed-in 917 Versa/);
     const first = inRoom('owner-one', 'room-one', prdScopeKey);
     expect(inRoom('owner-two', 'room-one', prdScopeKey)).not.toBe(first);
     expect(inRoom('owner-one', 'room-two', prdScopeKey)).not.toBe(first);

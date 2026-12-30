@@ -131,7 +131,7 @@ describe('AGT-064 · the Scaffold Builder in Slack', () => {
         runWithRequestContext({ channel: { provider: 'slack', conversation: 'dm' } }, () =>
           readPrd({}),
         ),
-      ).rejects.toThrow(/only in a Raya conversation.*Slack does not pass attachments/);
+      ).rejects.toThrow(/only in a 917 Versa conversation.*Slack does not pass attachments/);
     } finally {
       if (previous.mode === undefined) delete process.env.PRECAST_AGENT_MODE;
       else process.env.PRECAST_AGENT_MODE = previous.mode;

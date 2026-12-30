@@ -279,9 +279,9 @@ export function PrdCapabilitiesPanel({
             <Heading level={3}>Assistant’s Computer access</Heading>
             <Text>
               The assistant can request browser access to {caps.computer.domains.join(', ')} when
-              used through Raya. Approve its own Computer access in AgentBase first. You complete
-              sign-in, MFA and CAPTCHA yourself. This app does not inherit the scaffold builder’s
-              access.
+              used through 917 Versa. Approve its own Computer access in AgentBase first. You
+              complete sign-in, MFA and CAPTCHA yourself. This app does not inherit the scaffold
+              builder’s access.
             </Text>
             {caps.computer.interactionMode === 'observe' && (
               <Text>

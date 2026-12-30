@@ -3,7 +3,7 @@
 ## Build from Slack
 
 1. Connect the imported Precast Scaffold Builder to Slack through AgentBase Studio. Use
-   Precast v0.15.6 or later with the AgentBase Slack approval relay and the Versa Slack build
+   Precast v0.15.6 or later with the AgentBase Slack approval relay and the 917 Versa Slack build
    review route. The agent must have a Computer access proposal and be available in your Versa
    workspace. Link your Slack identity to the same account you use to sign in to Versa.
 2. Ask the Builder to create a project in Slack and answer the setup questions in the same
@@ -16,7 +16,7 @@
 PDF requirements can be supplied in a Versa conversation. If the approval or build fails,
 check the request state and the Computer activity before asking for a retry.
 
-## PRD attachments through Raya
+## PRD attachments through Versa
 
 Enable `PRECAST_PRD_BUILD_ENABLED=1` on the existing scaffold-builder deployment, alongside the service/preview gates. Attach a readable PDF and ask to build it. The builder reads the actual extracted source (no model paraphrase), retains its hash and conversation-scoped draft across replies, and uses explicit PRD preferences without asking them again. Partial or unreadable extraction blocks building. Only missing product/setup questions are asked, one at a time.
 
@@ -97,16 +97,16 @@ existing service stage. A syntactically valid but revoked/incorrect client secre
 detected offline. A credential that expires or changes after preflight can still fail later;
 this check is not an atomic reservation across the clone/bootstrap interval.
 
-**Minimal AgentBase/Raya handoff.** This checkout establishes the descriptor/action contract and
+**Minimal AgentBase/Versa handoff.** This checkout establishes the descriptor/action contract and
 Precast's structured tool result, but contains no project-access configuration primitive or
-Raya action-card route. No new endpoint, deep link or interactive button is claimed here. Platform
+Versa action-card route. No new endpoint, deep link or interactive button is claimed here. Platform
 owners need to confirm support for this fixed Node command and descriptor delivery on their
 deployed Computer; unsupported policy fails closed. To support a trusted Configure project access
 flow, AgentBase must resolve/check access server-side under the current verified org/member,
 builder agent, run/lease/control epoch and exact requested project slug, preserving the approved
 Application/listings and database namespace. It must distinguish missing, expired, wrong-kind,
 mismatched and unauthorized bindings without returning credential contents. Configuration belongs
-in an owner-approved secure surface, with no automatic replacement of an existing binding. Raya
+in an owner-approved secure surface, with no automatic replacement of an existing binding. Versa
 must render the bounded blocker through its established approval/configuration mechanism once
 that mechanism is defined, then retry only on explicit continuation with freshly checked access.
 An atomic guarantee would also require pinning/revalidating the same credential version through
@@ -859,8 +859,8 @@ wrong server is far worse than an error read once.
 
 An agent can attach one interactive card to a reply: a title, text, label and value fields, up to
 five buttons and one dropdown. The card travels as an A2UI v0.9.1 surface in the catalog
-`raya.blocks.v1`, the same vocabulary Raya renders and AgentBase's composed agents emit, so a
-Precast agent's cards show in Raya with no AgentBase change.
+`raya.blocks.v1`, the same vocabulary Versa renders and AgentBase's composed agents emit, so a
+Precast agent's cards show in Versa with no AgentBase change.
 
 Turn it on per agent:
 
@@ -884,7 +884,7 @@ The example agent ships with cards on. Remove both lines to answer in text only.
 | Shared package   | `packages/a2ui/`         | The pinned catalog, the card format, and the A2A part helpers                                                                                                       |
 
 A button press comes back to the agent as a text message with a JSON payload, either
-`raya.interaction` from Raya or `a2ui.action` from other A2UI clients. Mastra fails a whole turn on
+`raya.interaction` from Versa or `a2ui.action` from other A2UI clients. Mastra fails a whole turn on
 any `data` part, so the middleware turns a press with no text into text and drops every other data
 part. AgentBase's proxy already strips data parts for imported agents; this covers the direct
 transport too.
@@ -909,7 +909,7 @@ client-only with `next/dynamic`, because `@a2ui/react` extends `HTMLElement` at 
 
 A press posts `{ action }` to `/api/a2a/:agentId` on the same conversation, and the route turns it
 into the `a2ui.action` text above, so direct and AgentBase transports behave the same. Two
-rendering choices differ from Raya: `Embed` is drawn as a link rather than an iframe, and `Image`
+rendering choices differ from Versa: `Embed` is drawn as a link rather than an iframe, and `Image`
 is a plain `<img>` with `referrerPolicy="no-referrer"`, since the URL is agent-authored and on no
 allowlist.
 
@@ -939,9 +939,9 @@ Liveness probes (`GET /api/agents`, which `pnpm poc` and AgentBase's readiness c
 
 ---
 
-### 7.14 Handing work to another agent in a Raya team
+### 7.14 Handing work to another agent in a Versa team
 
-In a Raya team with **Only explicit handoffs ask an agent** on, an `@mention` in an agent's reply
+In a Versa team with **Only explicit handoffs ask an agent** on, an `@mention` in an agent's reply
 only names a teammate. To ask one to act, the reply carries a data part beside its text:
 
 ```json
@@ -968,26 +968,26 @@ export const myAgent = new Agent({
 });
 ```
 
-The example agent ships with it on. Remove both lines if the agent never works in a Raya team.
+The example agent ships with it on. Remove both lines if the agent never works in a Versa team.
 
 | Piece              | Where                    | What it does                                                                                                                 |
 | ------------------ | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
 | `hand_off` tool    | `tools/hand-off.ts`      | One call per teammate: its handle and the request it is sent. Says so when a teammate was already asked or the reply is full |
 | Handoff slot       | `lib/request-context.ts` | Holds this turn's handoffs only, one per teammate, at most 5; concurrent turns never see each other's                        |
-| Handoff middleware | `middleware/handoff.ts`  | Appends one `rayaHandoff` data part to the `message/send` reply, in the task's last artifact where Raya reads it             |
-| Part format        | `lib/raya-handoff.ts`    | The input schema, Raya's limits, the part for either A2A version, and where it attaches                                      |
+| Handoff middleware | `middleware/handoff.ts`  | Appends one `rayaHandoff` data part to the `message/send` reply, in the task's last artifact where Versa reads it            |
+| Part format        | `lib/raya-handoff.ts`    | The input schema, Versa's limits, the part for either A2A version, and where it attaches                                     |
 
-Raya decides everything else from its own records: who sent it, the team, thread and hop. Its
+Versa decides everything else from its own records: who sent it, the team, thread and hop. Its
 chain limits, its rule that a turn which read an attachment hands off to no one, and its live
-membership check all still apply. A team with the setting off ignores the part, and Raya's prompt
+membership check all still apply. A team with the setting off ignores the part, and Versa's prompt
 tells the agent which way applies, so the tool's instructions follow the prompt: call `hand_off`
 where it asks for a `rayaHandoff` part, write the `@handle` where it asks for that.
 
 Current limits:
 
-- Handoffs attach to `message/send` replies, which is how Raya calls agents. A streamed turn
+- Handoffs attach to `message/send` replies, which is how Versa calls agents. A streamed turn
   logs and drops them.
-- Raya reads the 0.3 part shape (`kind: "data"`). On the A2A 1.0 wire the part has no `kind`.
+- Versa reads the 0.3 part shape (`kind: "data"`). On the A2A 1.0 wire the part has no `kind`.
 
 ### 7.15 Answering in Slack: mentions, threads and direct messages
 
@@ -1017,7 +1017,7 @@ instructions: withChannelGuidance('You are the …'),
 ```
 
 The Scaffold Builder uses Slack-specific instructions to prepare choices and request
-approval. The approved build runs on the person's Raya Computer. Slack passes no PDF
+approval. The approved build runs on the person's Versa Computer. Slack passes no PDF
 attachments, so setup continues from preferences supplied in the thread. See
 [Build from Slack](#build-from-slack) for account linking and permissions.
 
@@ -1056,7 +1056,7 @@ decide who the person is or what they may do; identity stays with the headers Ag
 
 `apply-prd.mjs` writes a separate Computer-needs proposal when the approved blueprint includes `capabilities.computer`. It binds only `example-agent`, uses the General browser profile and exact declared domains, and requests approval for external browser actions. It removes the template builder's declaration from the derived project. Full-crew import keeps this assistant independently addressable. Importing a proposal never grants access: the owner selects their Computer, approves this agent's scope and grants access to signed-in sites when needed.
 
-The browser tool runs under this agent's managed service identity and a verified Raya conversation. The web app's ordinary developer Application cannot substitute for it. It can open, inspect, click and scroll approved pages, hand sign-in/MFA/CAPTCHA to the owner, and finish the task. There are no shell, typing, mail-send or payment tools. Clicks still require owner approval: inspect the current page first and explain the intended click. Never click Send, Delete, Pay or similar consequential controls. Approval and execution use the same observed page state; after approval, `continue` resumes the recorded arguments. Browser content is untrusted data. A lost action response is checked by its recorded action ID instead of replaying the external effect. Terminal tasks release only their own durable receipt so the conversation can start another task.
+The browser tool runs under this agent's managed service identity and a verified Versa conversation. The web app's ordinary developer Application cannot substitute for it. It can open, inspect, click and scroll approved pages, hand sign-in/MFA/CAPTCHA to the owner, and finish the task. There are no shell, typing, mail-send or payment tools. Clicks still require owner approval: inspect the current page first and explain the intended click. Never click Send, Delete, Pay or similar consequential controls. Approval and execution use the same observed page state; after approval, `continue` resumes the recorded arguments. Browser content is untrusted data. A lost action response is checked by its recorded action ID instead of replaying the external effect. Terminal tasks release only their own durable receipt so the conversation can start another task.
 
 To host multiple product assistants from the existing Precast repository, select `PRECAST_AGENT_MODE=project` in separate AgentBase environments and set the operator-owned `PRECAST_PRODUCT_BLUEPRINT_JSON` to a valid blueprint. Omit it to use the compiled product definition. This setting does not configure the web UI and cannot override scaffold-builder mode. When using the template directly, explicitly configure and approve the product agent's Computer scope in AgentBase; no builder grant applies to it.
 

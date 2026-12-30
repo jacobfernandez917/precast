@@ -20,12 +20,12 @@ structured proxy refusals and approval links. Use the manual **Verify a fresh sc
 workflow to reproduce the disposable bootstrap checks.
 
 The hosted Scaffold Builder can collect setup choices in Slack and build on the linked
-member's Computer once they review and approve the saved request in Versa. See
+member's Computer once they review and approve the saved request in 917 Versa. See
 [Build from Slack](INTEGRATION_AGENTBASE.md#build-from-slack) for environment requirements.
 
 New web layouts start with an Astryx template review and use the selected APC theme.
 
-New web apps allow inline previews in AgentBase PROD Studio. Connected Raya previews can add
+New web apps allow inline previews in AgentBase PROD Studio. Connected Versa previews can add
 one or more approved HTTPS origins. See the security header configuration in `apps/web/next.config.ts`.
 
 Agents and scripts accept the contract's Versa names beside the Raya ones and still send the
@@ -38,7 +38,7 @@ Precast v0.14.1 adds offline command help. Use the release
 ledger for derived projects and update the Claude Code marketplace for the companion skill.
 The new commands require AgentBase T-536 support in the target environment.
 
-This is the neutral Precast starting point. Project mode serves the app's agents; the separately gated scaffold-builder mode creates projects through Raya's Developer Computer.
+This is the neutral Precast starting point. Project mode serves the app's agents; the separately gated scaffold-builder mode creates projects through Versa's Developer Computer.
 
 Connected builds now run a read-only descriptor preflight before clone or PRD project writes.
 An exact project mismatch, missing/expired/malformed grant, or unavailable preflight returns a
@@ -57,7 +57,7 @@ one pre-existing skip); typecheck and lint passed. Full suites are blocked by sa
 and loopback-listener restrictions (six web failures; four agent failures plus skipped listener
 cases). See `TEST_CASES.md` and the integration guide for the exact limits and platform handoff.
 
-Readable PRDs supply the product brief and field contracts. The builder asks missing questions one at a time, preserves human overrides and pauses, and blocks unsupported scope until it is clarified. Connected previews require the existing saved owner approvals and operator gates. A saved project credential may additionally allow one exact HTTPS Raya parent; only that derived build becomes embeddable, while the default CSP and legacy frame header continue to deny every parent.
+Readable PRDs supply the product brief and field contracts. The builder asks missing questions one at a time, preserves human overrides and pauses, and blocks unsupported scope until it is clarified. Connected previews require the existing saved owner approvals and operator gates. A saved project credential may additionally allow one exact HTTPS Versa parent; only that derived build becomes embeddable, while the default CSP and legacy frame header continue to deny every parent.
 
 The neutral web chat uses Astryx Markdown for completed and streaming agent prose. Its Tiptap
 composer serializes rich editor state to Markdown text before A2A, with no raw editor HTML at the
@@ -82,7 +82,7 @@ request context, and `withChannelGuidance` gives every agent Slack writing rules
 (AgentBase T-504, AGT-063).
 
 In Slack the Scaffold Builder no longer fails setup on a PRD nobody attached, and says that
-building happens in Raya, where its Computer runs (AgentBase T-509, AGT-064).
+building happens in Versa, where its Computer runs (AgentBase T-509, AGT-064).
 
 `pnpm agentbase:import` puts a pushed project on AgentBase without the Studio import pages: the
 person signs in in the browser, and the command imports, builds, publishes inside the organization
@@ -105,9 +105,9 @@ Use this document for the derived project's own continuity. Maintainer session n
 
 ## 2. Next task (overwrite on each handoff)
 
-Define the project's mission, users, data and acceptance criteria in its feed-forward docs. Check Astryx templates before choosing the first web layout. Configure the approved model and Postgres connection, then run the relevant checks described in `TEST_CASES.md` and `SCRIPTS.md`. Adapt the neutral chat to the product without replacing its safe Markdown boundary or sending Tiptap HTML through A2A. If an embedded Raya preview is required, use the operator-issued setup credential that names its exact HTTPS origin; never add a wildcard or copy an approval between projects.
+Define the project's mission, users, data and acceptance criteria in its feed-forward docs. Check Astryx templates before choosing the first web layout. Configure the approved model and Postgres connection, then run the relevant checks described in `TEST_CASES.md` and `SCRIPTS.md`. Adapt the neutral chat to the product without replacing its safe Markdown boundary or sending Tiptap HTML through A2A. If an embedded Versa preview is required, use the operator-issued setup credential that names its exact HTTPS origin; never add a wildcard or copy an approval between projects.
 
-Obtain the canonical public AgentBase/Raya policy source and verify the exact preflight command;
+Obtain the canonical public AgentBase/Versa policy source and verify the exact preflight command;
 if disallowed, integrate only a platform-supplied fixed helper or metadata check. Keep all failed
 project directories preserved until a conditional server-side rollback contract is available.
 Re-run `pnpm verify` in an environment permitting its synthetic subprocess/listener tests before
@@ -172,7 +172,7 @@ Automatic previews: `scripts/start-project-preview.mjs` checks the saved project
 trusted Postgres role and app readiness; `scripts/preview-tunnel.mjs` owns only the expiring
 srv.us SSH connection to the app's loopback web port. `scaffold-project.ts` and
 `agentbase-computer.ts` perform authorization and owner handoff through AgentBase.
-`scripts/setup-services.mjs` validates the optional exact Raya preview parent and writes it into
+`scripts/setup-services.mjs` validates the optional exact Versa preview parent and writes it into
 the derived environment; the web package loads that sealed environment for its production build,
 and `apps/web/next.config.ts` keeps strict frame denial unless the value is present, then emits only
 the approved CSP ancestor and drops the incompatible legacy frame header.
@@ -213,7 +213,7 @@ apps/agents/src/mastra/index.ts   ← Mastra instance (registers crewAgents(crew
 apps/agents/src/mastra/crew.ts    ← mode gate: project crew by default; isolated builder only when explicitly selected
 apps/agents/src/mastra/agents/    ← project members + orchestrator + scaffold-builder.ts (fixed Computer workflow)
 apps/agents/src/mastra/tools/scaffold-project.ts ← validated clone/bootstrap/verify/build sequence; no arbitrary command input
-apps/agents/src/mastra/lib/agentbase-computer.ts ← governed Computer run/action client with signed Raya proof forwarding
+apps/agents/src/mastra/lib/agentbase-computer.ts ← governed Computer run/action client with signed Versa proof forwarding
 apps/agents/src/mastra/lib/crew.ts ← defineCrew()/crewAgents() — N=1 pass-through, activate at 2+, guards; drives registration (and Phase-2 manifest)
 apps/agents/src/mastra/lib/agentbase-model.ts ← resolveAgentModel() — org-admin-configured LLM per imported agent, else the agent's own fallback string
 apps/agents/src/mastra/lib/storage.ts ← getMastraStore() — the single shared PostgresStore (one connection pool)

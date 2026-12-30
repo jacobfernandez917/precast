@@ -74,7 +74,7 @@ export async function readPrd(input: z.input<typeof readPrdInput>) {
     throw new Error('PRD app building is not enabled for this builder.');
   if (currentChannel()?.provider === 'slack')
     throw new Error(
-      'A PRD is read only in a Raya conversation, where the PDF is attached. Slack does not pass attachments to the agent.',
+      'A PRD is read only in a 917 Versa conversation, where the PDF is attached. Slack does not pass attachments to the agent.',
     );
   if (input.discard) {
     const draft = input.draftId ? await loadPrdDraft(input.draftId) : await pendingPrdDraft();

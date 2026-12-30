@@ -147,3 +147,7 @@ unchanged-generation proof.
 ## 10. Changelog
 
 Record notable project milestones and user-approved releases.
+
+- 2026-12-30: v0.16.0, approved by Jacob (ABP-727). Accepts the 917 Versa names beside the old ones, and
+  messages people read now say 917 Versa. Agent instructions, tool descriptions and what agents send are
+  unchanged. Public docs reviewed: they cover only the chat screens, which this release does not change.

@@ -80,8 +80,8 @@ export function productComputerFailure(error: unknown) {
     ...(error instanceof ComputerApiError ? { status: error.status } : {}),
     message:
       code === 'computer_grant_required'
-        ? 'This agent needs its own approved Computer access for this Raya conversation.'
-        : 'The Computer request did not complete. Check the task status or connection in Raya. Sign-in and MFA belong to the owner.',
+        ? 'This agent needs its own approved Computer access for this Versa conversation.'
+        : 'The Computer request did not complete. Check the task status or connection in Versa. Sign-in and MFA belong to the owner.',
   };
 }
 
@@ -159,7 +159,7 @@ export class ProductComputerClient extends AgentBaseComputerClient {
       return {
         state: 'needs_person',
         message:
-          'Continue in Raya Computer. Resume this agent after completing the requested step.',
+          'Continue in Versa Computer. Resume this agent after completing the requested step.',
       };
     }
     if (input.operation === 'finish') {
@@ -184,7 +184,7 @@ export class ProductComputerClient extends AgentBaseComputerClient {
       throw new Error('Name an observed element and explain the intended click for owner review.');
     if (pending && pending.digest !== digest)
       throw new Error(
-        'Resolve the pending browser action in Raya before choosing a different action.',
+        'Resolve the pending browser action in Versa before choosing a different action.',
       );
     pending ??= {
       key: randomUUID(),
@@ -238,7 +238,7 @@ export class ProductComputerClient extends AgentBaseComputerClient {
       return {
         state: 'needs_person',
         message:
-          'Approve or refuse the pending browser action in Raya Computer, then ask this agent to continue the same action.',
+          'Approve or refuse the pending browser action in Versa Computer, then ask this agent to continue the same action.',
       };
     if (['SUCCEEDED', 'FAILED', 'CANCELED'].includes(action.state)) {
       await savePending(null);
@@ -252,7 +252,7 @@ export class ProductComputerClient extends AgentBaseComputerClient {
       return {
         state: 'outcome_pending',
         message:
-          'The action may already have happened. Check its outcome in Raya Computer; it will not be executed again.',
+          'The action may already have happened. Check its outcome in Versa Computer; it will not be executed again.',
       };
     const actionPath = `/computer-agent/runs/${runId}/actions/${action.id}`;
     if (action.state === 'AUTHORIZED')
@@ -300,7 +300,7 @@ export class ProductComputerClient extends AgentBaseComputerClient {
       `/computer-agent/runs/${session.runId}`,
     );
     if (run.state !== 'RUNNING')
-      throw new Error('Resume or finish this browser task in Raya Computer before continuing.');
+      throw new Error('Resume or finish this browser task in Versa Computer before continuing.');
     const { lease } = z
       .object({ lease: z.object({ id: z.string().uuid() }) })
       .parse(await this.request(`/computer-agent/runs/${session.runId}/lease`, { method: 'POST' }));
@@ -319,7 +319,7 @@ export function enforceBrowserInteraction(
   if (interactionMode !== 'observe') return;
   if (input.operation === 'click')
     throw new Error(
-      'Observation-only access cannot click controls. Ask the owner to choose the page in Raya Computer.',
+      'Observation-only access cannot click controls. Ask the owner to choose the page in Versa Computer.',
     );
   if (input.operation === 'open') {
     const url = new URL(z.string().url().parse(input.url));
@@ -422,7 +422,7 @@ export function createComputerTools(
             throw new Error('Inspect the page and choose an observed element first.');
           if (!row && input.operation !== 'open') throw new Error('Open an approved page first.');
           if (row && new Date(row.expires_at).getTime() <= Date.now())
-            throw new Error('Finish the expired task in Raya Computer.');
+            throw new Error('Finish the expired task in Versa Computer.');
           const record: BrowserRecord = row
             ? recordSchema.parse(row.payload)
             : {

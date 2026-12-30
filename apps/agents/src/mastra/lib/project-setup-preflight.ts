@@ -109,7 +109,7 @@ export function configureProjectAccess(
     projectCreated: false,
     nextAction: 'Configure project access',
     message:
-      `No project files were created. Ask the owner/operator to configure approved setup access for exactly ${projectName} in AgentBase/Raya, then retry. ` +
+      `No project files were created. Ask the owner/operator to configure approved setup access for exactly ${projectName} in AgentBase/Versa, then retry. ` +
       'Keep existing project bindings unchanged; do not paste credentials into chat. If the preflight action needs approval or is unsupported, resolve that in Computer before retrying.',
   };
 }

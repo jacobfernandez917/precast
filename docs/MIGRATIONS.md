@@ -114,6 +114,21 @@ says so** — silence means the entry is incomplete, not that there's nothing to
 
 ## 4. Releases
 
+## v0.16.0 — 917 Versa names, public docs and hosted app origins (2026-12-30)
+
+**Upgrade.** Run `pnpm precast:update --ref=v0.16.0` to review the update. Run it again with
+`--apply` to install the managed changes. Then do the manual steps in each section below, and see
+[Fumadocs and browser QA for existing apps](#fumadocs-and-browser-qa-for-existing-apps).
+The new names alone need no redeploy. The ABP-644, ABP-645 and T-636
+changes do, once you port them.
+
+**Wording.** Computer, PRD and setup messages, the Computer access panel and the guides now say
+917 Versa or Versa instead of Raya. Agent instructions and tool descriptions are unchanged, so agent
+cards stay the same. To take the new messages, port the text in `apps/agents/src/mastra/lib/`
+(`product-computer.ts`, `request-context.ts`, `project-setup-preflight.ts`),
+`apps/agents/src/mastra/tools/` (`read-prd.ts`, `scaffold-project.ts`) and
+`apps/web/app/PrdCapabilitiesPanel.tsx`.
+
 ### Versa names beside the Raya ones
 
 Raya is becoming 917 Versa. Agents and scripts now accept the contract's new names beside the old
@@ -147,6 +162,14 @@ Do not rename the `raya-scaffold:` memory prefix in `middleware/auth.ts`. It is 
 
 **Check.** Send one A2A turn with the proof under each header name; both must reach the Computer.
 Then run `pnpm verify`.
+
+### ABP-644 — AgentBase Studio can show the app in a frame
+
+Port the header change in `apps/web/next.config.ts`. `frame-ancestors` now always allows
+`https://agentbase-studio.917v.ai`, plus any origins in `PRECAST_PREVIEW_FRAME_ANCESTOR`, and
+`X-Frame-Options` is gone because it cannot express a list. Every other site is still refused.
+Without the port, Studio shows a blank frame. If the app must never be framed, keep your own
+headers. Rebuild and redeploy to apply it.
 
 ### ABP-645 — Hosted web app origin
 
