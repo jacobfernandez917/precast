@@ -9,7 +9,7 @@ import {
   execute,
   encode,
 } from './composer-profile.mjs';
-import { visualChanges } from './composer-handoff.mjs';
+import { visualChanges, checkGithubIdentity } from './composer-handoff.mjs';
 
 const binding = {
   templateCommit: 'a'.repeat(40),
@@ -95,4 +95,21 @@ test('execution preserves order, checks the budget and propagates peer refusal',
   await assert.rejects(execute(view, 'hello', { ask: async () => ({}) }), /Invalid peer/);
   view.def.maxSteps = 1;
   await assert.rejects(execute(view, 'hello', host), /budget/);
+});
+
+test('GitHub handoff binds a single private non-default destination by numeric identity', () => {
+  const remote = 'https://github.com/example/fixture.git';
+  const b = { remote, branch: 'editor', repositoryId: '42', fullName: 'example/fixture' };
+  const repo = { id: 42, private: true, full_name: b.fullName, default_branch: 'main' };
+  checkGithubIdentity(b, repo, remote, remote);
+  for (const patch of [
+    { id: 43 },
+    { private: false },
+    { full_name: 'other/fixture' },
+    { default_branch: 'editor' },
+  ]) {
+    assert.throws(() => checkGithubIdentity(b, { ...repo, ...patch }, remote, remote));
+  }
+  assert.throws(() => checkGithubIdentity(b, repo, remote, remote + '\nother'));
+  assert.throws(() => checkGithubIdentity(b, repo, 'other', remote));
 });

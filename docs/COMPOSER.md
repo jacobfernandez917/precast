@@ -1,6 +1,9 @@
 # Open a Composer checkpoint
 
-The LOCAL pilot uses one existing agent and a private local Git remote. The agent-only
+The LOCAL pilot uses one existing agent and a private Git remote.
+For GitHub, sign in with the GitHub CLI and use the approved HTTPS clone URL for both
+fetch and push. The handoff checks the private repository ID, full name and non-default
+editor branch. Studio writes require a separately approved GitHub App installation. The agent-only
 initializer in `scripts/composer-profile.mjs` produces a text agent, an independent text peer,
 a layout, the exact runtime and a lock with no package dependencies. It has no web app.
 Use the same Node version and trusted Precast checkout recorded in the lock.

@@ -41,6 +41,24 @@ export function tree(root, oid) {
   }
   return files;
 }
+export function checkGithubIdentity(binding, repo, fetchUrl, pushUrl) {
+  const { fullName, repositoryId, remote, branch } = binding;
+  if (
+    !/^[a-z0-9_-]+\/[a-z0-9_-][a-z0-9_.-]*$/i.test(fullName) ||
+    !/^(editor|composer\/[a-z0-9_-]+)$/.test(branch) ||
+    remote !== 'https://github.com/' + fullName + '.git' ||
+    fetchUrl !== remote ||
+    pushUrl !== remote ||
+    repo.private !== true ||
+    repo.full_name !== fullName ||
+    !Number.isSafeInteger(repo.id) ||
+    repo.id < 1 ||
+    String(repo.id) !== repositoryId ||
+    repo.default_branch === branch
+  )
+    throw Error('Wrong private GitHub repository, remote or editor branch');
+}
+
 export function openCheckout(root, binding, oid) {
   if (
     !binding.remote ||
@@ -80,6 +98,25 @@ export function openCheckout(root, binding, oid) {
       git(binding.remote, 'config', '--local', 'composer.organizationId') !== binding.organizationId
     )
       throw Error('Wrong repository or organization');
+  } else if (binding.provider === 'github') {
+    if (!/^[1-9][0-9]*$/.test(binding.repositoryId)) throw Error('Invalid GitHub repository ID');
+    const repo = JSON.parse(
+      execFileSync(
+        'gh',
+        ['api', '--hostname', 'github.com', 'repositories/' + binding.repositoryId],
+        {
+          encoding: 'utf8',
+          timeout: 20000,
+          stdio: 'pipe',
+        },
+      ),
+    );
+    checkGithubIdentity(
+      binding,
+      repo,
+      git(root, 'remote', 'get-url', '--all', 'origin'),
+      git(root, 'remote', 'get-url', '--push', '--all', 'origin'),
+    );
   } else throw Error('Use a verified provider binding for remote repositories');
   const head = git(root, 'ls-remote', '--refs', 'origin', 'refs/heads/' + binding.branch);
   if (head !== oid + '\trefs/heads/' + binding.branch)
