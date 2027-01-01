@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
@@ -31,7 +31,20 @@ it('refuses revision drift before customization while accepting the exact Git re
     expect(() => verifyTemplateRevision(root, revision)).not.toThrow();
     expect(() => verifyTemplateRevision(root, '0'.repeat(40))).toThrow(/template changed/);
     expect(() => verifyTemplateRevision(root, 'develop')).toThrow(/full commit/);
-    expect(git(['status', '--porcelain'])).toBe('');
+    git(['remote', 'add', 'origin', 'https://example.invalid/fixture.git']);
+    expect(() =>
+      verifyTemplateRevision(root, revision, 'develop', 'https://example.invalid/other.git'),
+    ).toThrow(/repository/);
+    git(['switch', '-c', 'elsewhere']);
+    expect(() => verifyTemplateRevision(root, revision)).toThrow(/branch/);
+    git(['switch', '--detach', revision]);
+    expect(() => verifyTemplateRevision(root, revision)).toThrow(/branch/);
+    git(['switch', 'develop']);
+    writeFileSync(join(root, 'draft'), 'keep');
+    expect(() => verifyTemplateRevision(root, revision)).toThrow(/local edits/);
+    git(['add', 'draft']);
+    expect(() => verifyTemplateRevision(root, revision)).toThrow(/local edits/);
+    expect(git(['show', ':draft'])).toBe('keep');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

@@ -387,3 +387,9 @@ model turn. The executor is simulated. Missing delegation and malformed or unsup
 PRD input cannot run the continuation.
 
 **Hosted app origin (ABP-645).** `app-origin.spec.ts` covers source priority, origin validation, localhost, and HTTP 503 readiness. `prd-records-route.spec.ts` rejects a forged Host and Origin pair. `agentbase-import.spec.ts` verifies public URL and OAuth callback output.
+
+## Composer profile
+
+Run `node --test scripts/composer-profile.test.mjs` to check the agent-only contract,
+layout separation, code ownership, tool order, budget and peer refusals. The web
+template-revision suite checks the branch, dirty worktree, origin and commit.

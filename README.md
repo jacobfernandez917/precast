@@ -442,3 +442,12 @@ A PDF PRD can request private records, team workspaces with owner/editor/viewer 
 A generated assistant can also request its own Versa Computer browser access for exact named sites. Its import manifest proposes access only for that assistant; the owner still approves it in AgentBase. It inherits no scaffold-builder grant, browser credentials, shell access or permission to send messages. Use the Computer-enabled agent through Versa and complete sign-in, MFA or CAPTCHA yourself.
 
 Chat supports A2A token streaming and stops an in-flight request when a new conversation is started.
+
+### Composer agent-only pilot
+
+For a LOCAL checkpoint of an existing agent, keep the same checkout and use the trusted
+Precast CLI from the pinned template. From the agent checkout run
+`node /path/to/precast/scripts/composer-handoff.mjs /path/to/binding.json <full-sha>`.
+The binding comes from the operator outside the repository. A clean checkout must match
+the exact organization, repository, branch and revision. Do not bootstrap over it or
+import another agent. [Profile contract](docs/COMPOSER.md).
