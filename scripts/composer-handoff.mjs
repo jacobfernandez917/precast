@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync, realpathSync } from 'node:fs';
+import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { verifyTemplateRevision } from './verify-template-revision.mjs';
@@ -51,18 +51,39 @@ export function openCheckout(root, binding, oid) {
     !/^[a-f0-9]{40}$/.test(oid)
   )
     throw Error('Incomplete handoff');
+  const template = fileURLToPath(new URL('../', import.meta.url));
+  if (
+    git(template, 'rev-parse', 'HEAD') !== binding.templateCommit ||
+    git(
+      template,
+      'status',
+      '--porcelain',
+      '--untracked-files=all',
+      '--',
+      'scripts',
+      'precast.manifest.json',
+    ) ||
+    JSON.parse(readFileSync(resolve(template, 'precast.manifest.json'), 'utf8')).version !==
+      binding.templateVersion
+  )
+    throw Error('Open the pinned, clean Precast template');
   verifyTemplateRevision(root, oid, binding.branch, binding.remote);
-  const head = git(root, 'ls-remote', '--refs', 'origin', 'refs/heads/' + binding.branch);
-  if (head !== oid + '\trefs/heads/' + binding.branch)
-    throw Error('Branch moved. Keep your draft and compare the new checkpoint.');
   if (binding.provider === 'local') {
     if (
       realpathSync(binding.remote) !== binding.remote ||
+      statSync(binding.remote).mode & 0o077 ||
+      git(binding.remote, 'rev-parse', '--is-bare-repository') !== 'true' ||
+      git(binding.remote, 'config', '--local', 'composer.agentId') !== binding.agentId ||
+      git(binding.remote, 'config', '--local', 'composer.editorBranch') !== binding.branch ||
+      git(root, 'remote', 'get-url', '--push', '--all', 'origin') !== binding.remote ||
       git(binding.remote, 'config', '--local', 'composer.repositoryId') !== binding.repositoryId ||
       git(binding.remote, 'config', '--local', 'composer.organizationId') !== binding.organizationId
     )
       throw Error('Wrong repository or organization');
   } else throw Error('Use a verified provider binding for remote repositories');
+  const head = git(root, 'ls-remote', '--refs', 'origin', 'refs/heads/' + binding.branch);
+  if (head !== oid + '\trefs/heads/' + binding.branch)
+    throw Error('Branch moved. Keep your draft and compare the new checkpoint.');
   return readProfile(tree(root, oid), binding);
 }
 
